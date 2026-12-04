@@ -140,10 +140,7 @@ summary(final_model)
 # Dispersion: sum(Pearson residuals^2)
 # Std dev. res. vs fitted values
 # Normal QQ-Plot
-# Residuals vs opponent position (checking linearity)
-# Leverage, Cook's distance
-# Refit with / without the 8-0 result, does anything change?
-# Check the residuals against opponent position, should find no pattern
+# Possibly check with / without the 8-0, outlier, influential point etc
 
 
 #-------------------------------------------------------------------------------
