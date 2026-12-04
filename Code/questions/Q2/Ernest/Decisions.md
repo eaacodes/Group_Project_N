@@ -20,8 +20,7 @@ goal_summary <- cbind(
   "Scored (mean)"   = tapply(a_m$goals_scored,   a_m$home_away, mean),
   "Scored (var)"    = tapply(a_m$goals_scored,   a_m$home_away, var),
   "Conceded (mean)" = tapply(a_m$goals_conceded, a_m$home_away, mean),
-  "Conceded (var)"  = tapply(a_m$goals_conceded, a_m$home_away, var)
-)
+  "Conceded (var)"  = tapply(a_m$goals_conceded, a_m$home_away, var))
 round(goal_summary, 2)
 ```
 
