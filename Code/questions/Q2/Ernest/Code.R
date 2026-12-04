@@ -102,8 +102,8 @@ par(mfrow = c(1,1))
 # Selection starts with the full model with three explanatory variables:
 # scored/conceded (whether the Ashford scored or conceded), 
 # venue (whether the team scoring was at home)
-# and opponent position (their final position in the league) and all of their
-# interactions. Terms will be removed one at a time using backwards elimination,
+# and opponent position (their final position in the league, + for goals scored & - for goals conceded)
+# and all of their interactions. Terms will be removed one at a time using backwards elimination,
 # from the highest order down using Akaike Information Criterion (AIC), by removing at each step
 # the term that when removed, reduces the AIC the most until no removal reduces the AIC further.
 # Main effects will stay as long as any interaction involving them remain, 
