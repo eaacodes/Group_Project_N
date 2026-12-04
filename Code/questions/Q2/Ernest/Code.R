@@ -94,20 +94,19 @@ par(mfrow = c(1,1))
 # We count goals as events over a fixed time period (usually 90 mins), so we model
 # the number of goals Y_{kj} scored in match k (with j = scored or conceded)
 # Y_{kj} ~ Poisson(mu_{kj}), assuming that the counts are independent, and the
-# variance equals the mean.A log link,log(mu_{kj}) keeps expected goals positive
-# and gives coefficients that are log rate ratios, meaning that e^beta is the chage
-# in expected goals. Modelling both sides together allows us to test whether
+# variance equals the mean. A log link, log(mu_{kj}) keeps expected goals positive
+# and gives coefficients that are log rate ratios, meaning that e^beta is the multiplicative
+# change in expected goals. Modelling both goals together allows us to test whether
 # venue and opponent rank / position affect Ashford's scoring and conceding equally.
 
 # Selection starts with the full model with three explanatory variables:
 # scored/conceded (If Ashford score or concede), 
-# venue (If the team scoring is home or not)
+# venue (whether the team scoring was at home)
 # and opponent position (their final position in the league) and all of their
 # interactions. Terms will be removed one at a time using backwards elimination,
-# from the highest order down using Akaike Information Criteria (AIC), until
-# no removal reduces the AIC further.
-# For each step, we'll assume the null hypothesis that the simpler model is 
-# adequate. Main effects will stay as long as their interactions remain, due to
+# from the highest order down using Akaike Information Criteria (AIC), by remvoing at each step
+# the term that when removed, reduces the AIC the most until no removal reduces the AIC further.
+# Main effects will stay as long as their interactions remain, due to
 # principle of hierarchy. 
 
 #-------------------------------------------------------------------------------
