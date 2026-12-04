@@ -26,21 +26,21 @@ round(goal_summary, 2)
 
 **Decision:** Report the mean and variance of goals scored and conceded, split by home and away, in a single labelled table.
 
+## Decision 2: EDA figure
 
-**4 Dec 2026 - The 8-0 win**
-Kept in the data, since there's no reason to think it's an error. Shown
-separately (dotted) in Figure 1 so its effect on the averages is visible.
-Whether the model's conclusions depend on this one match was left to the
-model fit stage, since that can only be judged once the final model is chosen.
+**Date:** 3 Dec 2026
 
-**4 Dec 2026 - Scope of model fit checks**
-Agreed the model fit stage should cover what the marking criteria ask for
-(goodness-of-fit test, residuals against fitted values, normal Q-Q plot),
-plus the influence of the 8-0 and independence. Further checks were judged
-not useful to the club and costly in page space.
+**Options considered:** Points and lines by opponent position; bars grouped in fives; bars grouped in sixes; a home-v-away paired plot of goal difference.
 
-**4 Dec 2026 - Independence left for later**
-The Poisson model and the win/draw/loss probabilities assume goals scored
-and conceded in the same match are independent. This was noted as an
-assumption to check at the model fit stage rather than built into the model,
-since a simpler model is preferred unless the data show it's needed.
+**Issue:** Single positions have only one home and one away match each, so a plot by position is too noisy to read. Groups of five don't divide the 24-team league evenly.
+
+---
+
+**Final version:** Grouped bars by quarter of the table (6 places each), with the 8-0 shown as a dotted section
+
+```r
+a_m$quarter = cut(a_m$opponent_rank, breaks = c(0,6,12,18,24),
+                  labels = c("1st-6th", "7th-12th", "13th-18th", "19th-24th"))
+```
+
+**Decision:** Use quarters of the league (24 ÷ 4 = 6 places), which shows both the home/away gap and the effect of opponent strength in one figure. The 8-0 is drawn dotted so its effect on the average is visible without hiding it.
