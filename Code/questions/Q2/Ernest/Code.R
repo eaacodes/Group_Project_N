@@ -10,7 +10,7 @@ a_m$match = seq_len(nrow(a_m))
 # and it continues to rank 24: 45 & 46
 
 a_m$home = as.integer(a_m$home_away == "Home")
-# creating a home / away counter. With home being 1 and away being 0.
+# creating a home / away indicator; With home being 1 and away being 0.
 
 a_m$result = factor(ifelse(a_m$goals_scored > a_m$goals_conceded, "Win",
                     ifelse(a_m$goals_scored == a_m$goals_conceded, "Draw", "Loss")),
