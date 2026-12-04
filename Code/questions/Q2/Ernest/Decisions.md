@@ -101,3 +101,75 @@ team_goals = rbind(
 ```
 
 **Decision:** One model with a scored/conceded indicator, so equal effects can be tested directly.
+
+## Decision 6: Venue coding
+
+**Date:** 3 Dec 2026
+
+**Options considered:** Whether Ashford were at home; whether the team scoring the goals was at home.
+
+**Issue:** Coding by Ashford's venue would need separate home effects for Ashford's goals and their opponents' goals.
+
+---
+
+**Final version:** `home = 1L - a_m$home` for the conceded rows, so venue always refers to the team scoring.
+
+**Decision:** One home effect applies to both teams' goals.
+
+---
+
+## Decision 7: Opponent position, signed
+
+**Date:** 4 Dec 2026
+
+**Options considered:** Plain opponent rank with a scored × position interaction; rank entered positively for goals scored and negatively for goals conceded.
+
+**Issue:** With plain rank and no interaction, a weaker opponent would have to raise both goals scored and goals conceded.
+
+---
+
+**Final version:**
+
+```r
+team_goals$position_advantage = ifelse(team_goals$scored == 1,
+                                       team_goals$opponent_rank, -team_goals$opponent_rank)
+```
+
+**Decision:** One effect means a weaker opponent gives more goals scored and fewer conceded. Final league position is the only measure of opponent strength available; limitation: it is measured at the end of the season, not at the time of each match.
+
+---
+
+## Decision 8: Straight-line position effect
+
+**Date:** 4 Dec 2026
+
+**Options considered:** Constant percentage change per place; a separate effect for each quarter of the table; log rank; quadratic.
+
+**Issue:** Figure 1 hinted the effect might not be constant, but the extra options add parameters and are harder to explain.
+
+---
+
+**Final version:** Constant percentage change per place. Quarters used for the EDA figure only.
+
+**Decision:** Keep the simplest form. A separate check of this assumption was considered but dropped to keep the analysis focused on the marked fit checks.
+
+---
+
+## Decision 9: Selection method
+
+**Date:** 4 Dec 2026
+
+**First attempt:** Read p-values from `summary(full_model)` and drop non-significant terms.
+
+**Issue:** In the full model nothing looked significant, because the terms overlap heavily; R also has no automatic function that drops by largest p-value.
+
+---
+
+**Final version:** Backward elimination by AIC
+
+```r
+full_model  = glm(goals ~ scored * home * position_advantage, family = poisson, data = team_goals)
+final_model = step(full_model, direction = "backward", test = "Chisq")
+```
+
+**Decision:** Start from the full model (all three variables and all interactions) and remove the term whose removal most reduces the AIC, until no removal reduces it further. Main effects kept while any interaction involving them remains (hierarchy principle). Final model: scored/conceded + venue + opponent position.
