@@ -58,9 +58,8 @@ goal_summary = cbind(
 round(goal_summary, 2)
 # tabled the mean and variance of goals scored and conceded by home and away
 
-
 ###############################################
-#tables
+# figure 1
 
 #decided between grouped bars in groups of 6, 1-6, 7-12, 13-18, 19-24
 #or a grouped goal difference of spots. Paired home-v-away plot
@@ -97,17 +96,16 @@ par(mfrow = c(1,1))
 # variance equals the mean. A log link, log(mu_{kj}), keeps expected goals positive
 # and gives coefficients that are log rate ratios, meaning that e^beta is the multiplicative
 # change in expected goals. Modelling both goals scored and conceded together allows us to 
-# test whether venue and opponent rank / position affect Ashford's scoring and conceding equally.
+# test whether venue and opponent position affect Ashford's scoring and conceding equally.
 
 # Selection starts with the full model with three explanatory variables:
-# scored/conceded (whether the Ashford scored or conceded), 
+# scored/conceded (whether Ashford scored or conceded), 
 # venue (whether the team scoring was at home)
 # and opponent position (their final position in the league, + for goals scored & - for goals conceded)
 # and all of their interactions. Terms will be removed one at a time using backwards elimination,
 # from the highest order down using Akaike Information Criterion (AIC), by removing at each step
 # the term that when removed, reduces the AIC the most until no removal reduces the AIC further.
-# Main effects will stay as long as any interaction involving them remain, 
-# due to principle of hierarchy. 
+# Main effects will stay as long as any interactions remain, due to principle of hierarchy. 
 
 #-------------------------------------------------------------------------------
 # Model Selection
@@ -120,12 +118,11 @@ full_model = glm(goals ~ scored * home * position_advantage, family = poisson, d
 
 summary(full_model)
 
-
 step(full_model, direction="backward", test = "Chisq")
 # Step does backward elimination selection by AIC
 
 final_model = step(full_model, direction="backward", test = "Chisq")
-#gives the final model output after removing inadequate variables
+#gives the final model output after removing terms until AIC stops failing.
 
 summary(final_model)
 
