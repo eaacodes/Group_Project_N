@@ -128,12 +128,15 @@ summary(final_model)
 # Std dev. res. vs fitted values
 # Normal QQ-Plot
 # Possibly check with / without the 8-0, outlier, influential point etc
-
+# Check that goals scored and conceded in a match are independent since W/D/L assume so.
+# Correlation of residuals for scored vs conceded should be near 0. 
 
 #-------------------------------------------------------------------------------
 # Results and their uncertainty
-
+# The intercept is calculated for a team ranked 0th, the model should be centred on midtable,
+# 12th-13th, which averages 12.5 as midtable, which indicates a team against the average team.
 # Rate ratios: exp(cbind(coef(final_model), confint(final_model)))
+  #
 # Confidence intervals
 # Win / Draw / Loss probabilities (dpois())
 # Table showing some key results
