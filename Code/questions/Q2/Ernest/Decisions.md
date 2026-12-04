@@ -2,6 +2,9 @@
 
 ## Decision 1: Summarise goals scored and conceded by home vs away
 
+**Date:** 3 Dec 2026
+
+
 **First attempt:** `aggregate()` with mean and variance
 
 ```r
