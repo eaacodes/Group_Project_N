@@ -145,8 +145,6 @@ summary(final_model)
 # Leverage, Cook's distance
 # Refit with / without the 8-0 result, does anything change?
 
-# 4) Query of 5 and 9
-
 #-------------------------------------------------------------------------------
 # Results and their uncertainty
 
