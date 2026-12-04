@@ -100,7 +100,8 @@ par(mfrow = c(1,1))
 # and all of their interactions. Terms will be removed one at a time using backwards elimination,
 # from the highest order down using Akaike Information Criterion (AIC), by removing at each step
 # the term that when removed, reduces the AIC the most until no removal reduces the AIC further.
-# Main effects will stay as long as any interactions remain, due to principle of hierarchy. 
+# Main effects will stay as long as any interactions involving them remain, 
+# due to principle of hierarchy. 
 
 #-------------------------------------------------------------------------------
 # Model Selection
@@ -113,10 +114,8 @@ full_model = glm(goals ~ scored * home * position_advantage, family = poisson, d
 
 summary(full_model)
 
-step(full_model, direction="backward", test = "Chisq")
-# Step does backward elimination selection by AIC
-
 final_model = step(full_model, direction="backward", test = "Chisq")
+# Step does backward elimination selection by AIC
 #gives the final model output after removing terms until AIC stops reducing.
 
 summary(final_model)
