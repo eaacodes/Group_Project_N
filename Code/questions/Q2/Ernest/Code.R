@@ -87,7 +87,7 @@ par(mfrow = c(1,1))
 # 1st-6th, 7th-12th, 13th-18th, 19th-24th
 
 #-------------------------------------------------------------------------------
-#Model Choice
+# Model Choice
 
 # Each match gives two counts, the goals scored by Ashford and the goals
 # conceded by Ashford.
@@ -106,8 +106,7 @@ par(mfrow = c(1,1))
 # interactions. Terms will be removed one at a time using backwards elimination,
 # from the highest order down using Akaike Information Criteria (AIC), by remvoing at each step
 # the term that when removed, reduces the AIC the most until no removal reduces the AIC further.
-# Main effects will stay as long as their interactions remain, due to
-# principle of hierarchy. 
+# Main effects will stay as long as their interactions remain, due to principle of hierarchy. 
 
 #-------------------------------------------------------------------------------
 # Model Selection
