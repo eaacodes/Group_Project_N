@@ -45,11 +45,6 @@ result_pct = round(100 * prop.table(results, margin = 1))
 result_pct
 # grouped the results by home and away, tabled & put into percentages
 
-
-aggregate(cbind(goals_scored, goals_conceded) ~ home_away, data = a_m,
-          FUN = function(x) round(c(mean = mean(x), var = var(x)), 2))
-# table is quite clumped up, want something visually cleaner
-
 goal_summary = cbind(
   "Scored (mean)" = tapply(a_m$goals_scored, a_m$home_away, mean),
   " Scored (var)"      = tapply(a_m$goals_scored, a_m$home_away, var),
@@ -72,7 +67,7 @@ exc_8_0 = a_m$goals_scored < 8
 
 par(mfrow = c(1,2))
 b = barplot(means(a_m$goals_scored, exc_8_0), beside=TRUE, col=c("steelblue","tomato"),
-            ylim=c(0,3.5), main="Goals scored", ylab="Avg goals per match",
+            ylim=c(0,3.5), main="Goals scored", ylab="Mean goals per match",
             xlab="Opponent's final table position", legend.text=c("Home","Away"),
             args.legend=list(x="topleft",bty="n"))
 rect(b[1,4]-0.5, means(a_m$goals_scored, exc_8_0)[1,4],b[1,4]+0.5,
@@ -122,7 +117,7 @@ step(full_model, direction="backward", test = "Chisq")
 # Step does backward elimination selection by AIC
 
 final_model = step(full_model, direction="backward", test = "Chisq")
-#gives the final model output after removing terms until AIC stops failing.
+#gives the final model output after removing terms until AIC stops reducing.
 
 summary(final_model)
 
@@ -130,7 +125,7 @@ summary(final_model)
 # Model fit
 
 # Deviance goodness of fit
-# Dispersion: sum(Pearson residuals^2)
+# Dispersion: sum(Pearson residuals^2) / residual df (degrees of freedom)
 # Std dev. res. vs fitted values
 # Normal QQ-Plot
 # Possibly check with / without the 8-0, outlier, influential point etc
