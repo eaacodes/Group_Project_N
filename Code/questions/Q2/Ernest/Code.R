@@ -109,9 +109,6 @@ par(mfrow = c(1,1))
 # For each step, we'll assume the null hypothesis that the simpler model is 
 # adequate. Main effects will stay as long as their interactions remain, due to
 # principle of hierarchy. 
-# The model may assume that the lower a team is in the table changes expected
-# goals linearly, but from figure 1 this may not hold, we compare it with a model
-# that allows for a separate effect for each quarter of the table
 
 #-------------------------------------------------------------------------------
 # Model Selection
