@@ -47,3 +47,57 @@ a_m$quarter = cut(a_m$opponent_rank, breaks = c(0,6,12,18,24),
 ```
 
 **Decision:** Use quarters of the league (24 ÷ 4 = 6 places), which shows both the home/away gap and the effect of opponent strength in one figure. The 8-0 is drawn dotted so its effect on the average is visible without hiding it.
+
+## Decision 3: What to model
+
+**Date:** 3 Dec 2026
+
+**Options considered:** Match result (win/draw/loss); goal difference; goals scored only; goals scored and conceded together.
+
+**Issue:** The result and goal difference throw away information (a 1-0 and a 4-0 count the same, or 3-2 and 1-0 give the same difference). Goals scored alone ignores defence.
+
+---
+
+**Final version:** Model goals scored and goals conceded together.
+
+**Decision:** Goals keep the most information, and win/draw/loss probabilities can still be worked out from the fitted model.
+
+---
+
+## Decision 4: Model type
+
+**Date:** 3 Dec 2026
+
+**Options considered:** Negative binomial; ordinal model on win/draw/loss; linear model on goal difference; Poisson.
+
+**Issue:** Negative binomial is only needed if the variance is much larger than the mean; an ordinal model loses the goal counts; a linear model treats goals as continuous.
+
+---
+
+**Final version:** Poisson model with a log link.
+
+**Decision:** Goals are counts over a fixed time, and the Decision 1 table shows means and variances of similar size, as a Poisson model assumes. The log link keeps expected goals positive and gives effects as rate ratios, which are easy to explain to the club.
+
+---
+
+## Decision 5: One model, two rows per match
+
+**Date:** 3 Dec 2026
+
+**First attempt:** Two separate models, one for goals scored and one for goals conceded.
+
+**Issue:** The brief allows one model per question, and two models can't test whether venue and opponent affect scoring and conceding equally.
+
+---
+
+**Final version:** Stack the data so each match appears twice
+
+```r
+team_goals = rbind(
+  data.frame(match = a_m$match, opponent_rank = a_m$opponent_rank,
+             goals = a_m$goals_scored, scored = 1L, home = a_m$home),
+  data.frame(match = a_m$match, opponent_rank = a_m$opponent_rank,
+             goals = a_m$goals_conceded, scored = 0L, home = 1L - a_m$home))
+```
+
+**Decision:** One model with a scored/conceded indicator, so equal effects can be tested directly.
