@@ -155,41 +155,6 @@ team_goals$position_advantage = ifelse(team_goals$scored == 1,
 
 ---
 
-## Decision 10: Centring opponent position
-
-**Date:** 4 Dec 2026
-
-**First attempt:** Raw opponent rank (Decision 7).
-
-**Issue:** The intercept and the scored/conceded effect then describe an opponent ranked 0th, which doesn't exist (e.g. scored rate ratio 0.41, which can't be interpreted).
-
----
-
-**Final version:** Measure position from mid-table (12.5, between 12th and 13th)
-
-```r
-team_goals$position_advantage = ifelse(team_goals$scored == 1,
-                                       team_goals$opponent_rank - 12.5,
-                                       -(team_goals$opponent_rank - 12.5))
-```
-
-**Decision:** Results compare against an average team. Considered centring on Ashford's own position (9th); chose mid-table as the natural "average opponent". Selection, fit and predictions are unchanged; only the intercept and scored effect change.
-
----
-
-## Decision 11: The 8-0 win
-
-**Date:** 4 Dec 2026
-
-**Options considered:** Remove it; keep it; keep it and check its influence.
-
-**Issue:** It is far above every other score and could pull the estimates.
-
----
-
-**Final version:** Kept in the data and shown dotted in Figure 1.
-
-**Decision:** There's no reason to think it's an error. Whether the model's conclusions depend on this one match was left to the model fit stage, since that can only be judged once the final model is chosen.
 
 ## Decision 9: Selection method
 
@@ -209,3 +174,5 @@ final_model = step(full_model, direction = "backward", test = "Chisq")
 ```
 
 **Decision:** Start from the full model (all three variables and all interactions) and remove the term whose removal most reduces the AIC, until no removal reduces it further. Main effects kept while any interaction involving them remains (hierarchy principle). Final model: scored/conceded + venue + opponent position.
+
+
