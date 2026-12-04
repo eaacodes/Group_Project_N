@@ -96,8 +96,9 @@ par(mfrow = c(1,1))
 # Selection starts with the full model with three explanatory variables:
 # scored/conceded (whether Ashford scored or conceded), 
 # venue (whether the team scoring was at home)
-# and opponent position (their final position in the league, + for goals scored & - for goals conceded)
-# and all of their interactions. Terms will be removed one at a time using backwards elimination,
+# and opponent position (their final position in the league measured from midtable,
+#+ for goals scored & - for goals conceded) and all of their interactions. 
+#Terms will be removed one at a time using backwards elimination,
 # from the highest order down using Akaike Information Criterion (AIC), by removing at each step
 # the term that when removed, reduces the AIC the most until no removal reduces the AIC further.
 # Main effects will stay as long as any interactions involving them remain, 
@@ -107,7 +108,8 @@ par(mfrow = c(1,1))
 # Model Selection
 
 team_goals$position_advantage = ifelse(team_goals$scored == 1,
-                                       team_goals$opponent_rank, -team_goals$opponent_rank)
+                                       team_goals$opponent_rank - 12.5,
+                                       -(team_goals$opponent_rank - 12.5))
 
 # creates the full model with all interactions
 full_model = glm(goals ~ scored * home * position_advantage, family = poisson, data = team_goals)
