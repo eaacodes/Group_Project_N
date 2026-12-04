@@ -96,7 +96,7 @@ par(mfrow = c(1,1))
 # Selection starts with the full model with three explanatory variables:
 # scored/conceded (whether Ashford scored or conceded), 
 # venue (whether the team scoring was at home)
-# and opponent position (their final position in the league measured from midtable,
+# and opponent position (their final position in the league measured from midtable (12.5),
 #+ for goals scored & - for goals conceded) and all of their interactions. 
 #Terms will be removed one at a time using backwards elimination,
 # from the highest order down using Akaike Information Criterion (AIC), by removing at each step
@@ -135,10 +135,7 @@ summary(final_model)
 
 #-------------------------------------------------------------------------------
 # Results and their uncertainty
-# The intercept is calculated for a team ranked 0th, the model should be centred on midtable,
-# 12th-13th, which averages 12.5 as midtable, which indicates a team against the average team.
 # Rate ratios: exp(cbind(coef(final_model), confint(final_model)))
-  #
 # Confidence intervals
 # Win / Draw / Loss probabilities (dpois())
 # Table showing some key results
