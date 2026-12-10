@@ -1,2 +1,251 @@
 #Normal Linear Regression
-j
+library(MASS)
+
+#################################################
+# DATASET 1: Ashford matches
+#################################################
+
+# Read the dataset
+matches <- read.csv("ashford_matches.csv")
+
+matches$home_away <- factor(matches$home_away)
+
+# Check variable types
+str(matches)
+
+# Summary statistics 
+summary(matches)
+
+table(matches$home_away)
+
+aggregate(goals_scored ~ home_away,
+          data = matches,
+          mean)
+
+aggregate(goals_conceded ~ home_away,
+          data = matches,
+          mean)
+
+# Exploratory plots
+par(mfrow = c(2,2))
+
+hist(matches$goals_scored,
+     main = "Goals Scored",
+     xlab = "Goals",
+     col = "lightblue")
+
+hist(matches$goals_conceded,
+     main = "Goals Conceded",
+     xlab = "Goals",
+     col = "lightgreen")
+
+boxplot(goals_scored ~ home_away,
+        data = matches,
+        main = "Goals Scored by Venue",
+        xlab = "Venue",
+        ylab = "Goals")
+
+plot(matches$opponent_rank,
+     matches$goals_scored,
+     pch = 19,
+     xlab = "Opponent Rank",
+     ylab = "Goals Scored",
+     main = "Goals Scored vs Rank")
+
+abline(lm(goals_scored ~ opponent_rank,
+          data = matches),
+       col = "red",
+       lwd = 2)
+
+# Linear regression model
+match_fit <- lm(goals_scored ~ home_away +
+                  opponent_rank,
+                data = matches)
+
+summary(match_fit)
+
+# ANOVA table
+anova(match_fit)
+
+# Diagnostics
+par(mfrow = c(2,2))
+plot(match_fit)
+
+# Leverage
+lev1 <- hatvalues(match_fit)
+
+n <- nrow(matches)
+p <- length(coef(match_fit))
+
+lev_limit1 <- 2*p/n
+
+lev_limit1
+
+which(lev1 > lev_limit1)
+
+# Studentised residuals
+stud1 <- rstudent(match_fit)
+
+which(abs(stud) > 2)
+
+# Cook's distance
+cook1 <- cooks.distance(match_fit)
+
+plot(cook1,
+     type = "h",
+     xlab = "Observation",
+     ylab = "Cook's Distance",
+     main = "Cook's Distance")
+
+cook_limit1 <- 8/(n - 2*p)
+
+abline(h = cook_limit1,
+       col = "red",
+       lwd = 2)
+
+which(cook1 > cook_limit1)
+
+# Box-Cox transformation
+match_fit_bc <- lm((goals_scored + 1) ~ home_away +
+                     opponent_rank,
+                   data = matches)
+
+boxcox(match_fit_bc)
+
+#################################################
+# DATASET 2: League Players
+#################################################
+
+# Read the dataset
+players <- read.csv("league_players.csv")
+
+players$team <- factor(players$team)
+players$position <- factor(players$position)
+players$injured <- factor(players$injured)
+
+# Check variable types
+str(players)
+
+# Summary statistics 
+summary(players)
+
+# Means and standard deviations of numerical variables
+mean(players$age)
+sd(players$age)
+
+mean(players$minutes_played)
+sd(players$minutes_played)
+
+mean(players$bmi)
+sd(players$bmi)
+
+mean(players$prev_injuries)
+sd(players$prev_injuries)
+
+# Frequency tables
+table(players$position)
+table(players$team)
+table(players$training_load)
+table(players$injured)
+
+# Exploratory plots
+par(mfrow = c(2,2))
+
+hist(players$age,
+     col = "lightblue",
+     main = "Age Distribution",
+     xlab = "Age")
+
+hist(players$minutes_played,
+     col = "lightgreen",
+     main = "Minutes Played",
+     xlab = "Minutes")
+
+hist(players$bmi,
+     col = "orange",
+     main = "BMI Distribution",
+     xlab = "BMI")
+
+hist(players$prev_injuries,
+     col = "lightpink",
+     main = "Previous Injuries",
+     xlab = "Number of Previous Injuries")
+
+pairs(players[,c("age",
+                 "minutes_played",
+                 "training_load",
+                 "prev_injuries",
+                 "bmi")],
+      main = "Scatterplot Matrix")
+
+# Boxplots
+par(mfrow = c(1,2))
+
+boxplot(age ~ position,
+        data = players,
+        main = "Age by Position",
+        col = "lightgrey")
+
+boxplot(bmi ~ position,
+        data = players,
+        main = "BMI by Position",
+        col = "lightgrey")
+
+# Linear regression model
+player_fit <- lm(minutes_played ~ age +
+                   bmi +
+                   training_load +
+                   prev_injuries +
+                   position,
+                 data = players)
+
+summary(player_fit)
+
+# ANOVA table
+anova(player_fit)
+
+# Diagnostics
+par(mfrow = c(2,2))
+plot(player_fit)
+
+# Leverage
+lev2 <- hatvalues(player_fit)
+
+n <- nrow(players)
+p <- length(coef(player_fit))
+
+lev_cutoff2 <- 2*p/n
+
+lev_cutoff2
+
+which(lev2 > lev_cutoff2)
+
+# Residual analysis
+stand <- rstandard(player_fit)
+
+stud2 <- rstudent(player_fit)
+
+summary(stand)
+
+summary(stud2)
+
+which(abs(stud2) > 2)
+
+# Cook's distance
+cook2 <- cooks.distance(player_fit)
+
+plot(cook2,
+     type = "h",
+     main = "Cook's Distance",
+     ylab = "Cook's Distance")
+
+cook_cutoff2 <- 8/(n - 2*p)
+
+abline(h = cook_cutoff2,
+       col = "red",
+       lwd = 2)
+
+which(cook2 > cook_cutoff2)
+
+# Box-Cox transformation
+boxcox(player_fit)
