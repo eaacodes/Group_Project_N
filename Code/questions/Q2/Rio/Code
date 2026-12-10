@@ -1,1 +1,87 @@
 
+#-------------------------------------------------------------------------------
+# Model fit (continued from final_model)
+
+res_dev     = deviance(final_model)
+res_df      = df.residual(final_model)
+pearson_chi = sum(residuals(final_model, type = "pearson")^2)
+
+cat("Null deviance:", final_model$null.deviance, "on", final_model$df.null, "df\n")
+cat("Residual deviance:", res_dev, "on", res_df, "df\n")
+cat("Deviance / df:", round(res_dev / res_df, 3), "\n")
+cat("Pearson chi2 / df:", round(pearson_chi / res_df, 3), "\n")
+
+# LRT comparing full model vs final model
+anova(final_model, full_model, test = "Chisq")
+
+# Deviance residuals vs fitted values and normal QQ-plot of deviance residuals
+par(mfrow = c(1, 2))
+plot(fitted(final_model), residuals(final_model, type = "deviance"),
+     xlab = "Fitted expected goals", ylab = "Deviance residuals",
+     main = "Deviance residuals vs fitted", pch = 19, col = "steelblue")
+abline(h = c(-2, 0, 2), lty = c(2, 1, 2), col = "grey40")
+
+qqnorm(residuals(final_model, type = "deviance"), main = "QQ-plot of deviance residuals")
+qqline(residuals(final_model, type = "deviance"), col = "red")
+par(mfrow = c(1, 1))
+
+# Influence check (including the 8-0 match, match == 8)
+cooks_d = cooks.distance(final_model)
+max_idx = which.max(cooks_d)
+cat("Max Cook's distance:", round(cooks_d[max_idx], 3),
+    "at row", max_idx, "(match", team_goals$match[max_idx], ")\n")
+
+# Refit without match 8 (the 8-0 win) to check sensitivity
+final_no_8_0 = glm(goals ~ scored + home + position_advantage,
+                   family = poisson, data = subset(team_goals, match != 8))
+round(cbind(
+  orig_est = coef(final_model),
+  no80_est = coef(final_no_8_0),
+  no80_rr  = exp(coef(final_no_8_0))
+), 3)
+
+# Independence check between scored and conceded residuals within each match
+dev_scored   = residuals(final_model, type = "deviance")[team_goals$scored == 1]
+dev_conceded = residuals(final_model, type = "deviance")[team_goals$scored == 0]
+pear_scored   = residuals(final_model, type = "pearson")[team_goals$scored == 1]
+pear_conceded = residuals(final_model, type = "pearson")[team_goals$scored == 0]
+
+cat("Corr (deviance residuals scored vs conceded):", round(cor(dev_scored, dev_conceded), 4), "\n")
+cat("Corr (Pearson residuals scored vs conceded):", round(cor(pear_scored, pear_conceded), 4), "\n")
+
+#-------------------------------------------------------------------------------
+# Results and their uncertainty
+
+results_tbl = cbind(
+  Estimate = coef(final_model),
+  SE       = summary(final_model)$coefficients[, "Std. Error"],
+  z        = summary(final_model)$coefficients[, "z value"],
+  p        = summary(final_model)$coefficients[, "Pr(>|z|)"],
+  RR       = exp(coef(final_model)),
+  exp(confint(final_model))
+)
+print(round(results_tbl, 3))
+
+# Example Win / Draw / Loss probabilities from dpois() against a mid-table opponent (rank 12.5 -> pos_adv = 0)
+# Home fixture for Ashford: scored row has home=1, conceded row has home=0
+mu_s_home = exp(predict(final_model, newdata = data.frame(scored = 1L, home = 1L, position_advantage = 0)))
+mu_c_home = exp(predict(final_model, newdata = data.frame(scored = 0L, home = 0L, position_advantage = 0)))
+
+# Away fixture for Ashford: scored row has home=0, conceded row has home=1
+mu_s_away = exp(predict(final_model, newdata = data.frame(scored = 1L, home = 0L, position_advantage = 0)))
+mu_c_away = exp(predict(final_model, newdata = data.frame(scored = 0L, home = 1L, position_advantage = 0)))
+
+wdl_from_mu = function(mu_s, mu_c, max_g = 12) {
+  g = 0:max_g
+  p_mat = outer(dpois(g, mu_s), dpois(g, mu_c))
+  c(
+    Win  = sum(p_mat[upper.tri(p_mat)]),
+    Draw = sum(diag(p_mat)),
+    Loss = sum(p_mat[lower.tri(p_mat)])
+  )
+}
+
+round(rbind(
+  Home_vs_12.5 = wdl_from_mu(mu_s_home, mu_c_home),
+  Away_vs_12.5 = wdl_from_mu(mu_s_away, mu_c_away)
+), 3)
