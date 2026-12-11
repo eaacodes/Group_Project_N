@@ -1,1 +1,74 @@
+# Q1: which player characteristics are associated with injury?
+d <- read.csv("league_players.csv")
+d$age25 <- d$age - 25          # centred, so main effects are readable
+d$ageg  <- cut(d$age, c(0, 21, 25, 29, Inf), labels = c("<=21", "22-25", "26-29", "30+"))
 
+# Exploratory: observed injury proportions
+aggregate(injured ~ prev_injuries, data = d, FUN = mean)
+with(d, tapply(injured, list(ageg, training_load), mean))
+with(d, table(ageg, training_load))       # group sizes
+cor.test(d$age, d$training_load)          # does load rise with age?
+
+# Model selection (Week 3: drop-in-deviance tests)
+full <- glm(injured ~ age25 * training_load + prev_injuries + position +
+              bmi + minutes_played, family = binomial, data = d)
+drop1(full, test = "Chisq")
+fit <- glm(injured ~ age25 * training_load + prev_injuries,
+           family = binomial, data = d)
+red <- update(fit, . ~ position + bmi + minutes_played + .)
+anova(fit, red, test = "Chisq")           # can the three be dropped together?
+summary(fit)
+
+# Test of the age x training load interaction
+m0 <- update(fit, . ~ . - age25:training_load)
+anova(m0, fit, test = "Chisq")
+
+# Odds ratios with 95% profile likelihood intervals
+exp(cbind(OR = coef(fit), confint(fit)))
+
+# Odds ratio per extra load level at ages 20, 25 and 30 (Wald intervals)
+for (a in c(20, 25, 30)) {
+  w <- c(0, 0, 1, 0, a - 25)
+  est <- sum(w * coef(fit))
+  se <- sqrt(drop(t(w) %*% vcov(fit) %*% w))
+  print(c(age = a, round(exp(est + c(OR = 0, low = -1.96, high = 1.96) * se), 2)))
+}
+
+# Fit and diagnostics (Week 4): binary data, so compare grouped counts
+d$p <- fitted(fit)
+g <- aggregate(cbind(injured, p, v = p * (1 - p), n = 1) ~ ageg + training_load,
+               data = d, FUN = sum)
+g$resid <- (g$injured - g$p) / sqrt(g$v)  # approximate Pearson residual
+g
+plot(g$p / g$n, g$resid, xlab = "Mean fitted probability",
+     ylab = "Grouped Pearson residual")
+abline(h = c(-2, 0, 2), lty = c(2, 1, 2))
+
+plot(cooks.distance(fit), type = "h", xlab = "Obs. number",
+     ylab = "Cook's distance")
+
+# Report figure: fitted probability against load (one previous injury)
+plot(NULL, xlim = c(1, 5), ylim = c(0, 0.6), xlab = "Training load",
+     ylab = "Fitted probability of injury")
+ages <- c(20, 25, 30)
+for (i in 1:3) {
+  new <- data.frame(age25 = ages[i] - 25, training_load = 1:5,
+                    prev_injuries = 1)
+  lines(1:5, predict(fit, new, type = "response"), lty = i, lwd = 2)
+}
+legend("topleft", paste("Age", ages), lty = 1:3, lwd = 2)
+
+# Age odds ratio at training load 3 (same model, load re-centred)
+d$load3 <- d$training_load - 3
+fit3 <- glm(injured ~ age25 * load3 + prev_injuries,
+            family = binomial, data = d)
+exp(cbind(OR = coef(fit3), confint(fit3)))
+
+# Hosmer-Lemeshow test for several numbers of groups
+p <- fitted(fit)
+for (k in c(5, 6, 8, 9, 10, 12, 15)) {
+  grp <- cut(p, quantile(p, seq(0, 1, 1/k)), include.lowest = TRUE)
+  O <- tapply(d$injured, grp, sum); E <- tapply(p, grp, sum)
+  H <- sum((O - E)^2 / (E * (1 - E / table(grp))))
+  cat(k, "groups: X-squared =", H, " p =", 1 - pchisq(H, k - 2), "\n")
+}
