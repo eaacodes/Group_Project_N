@@ -12,7 +12,7 @@ aggregate(cbind(goals_scored, goals_conceded) ~ home_away, data = a_m,
           FUN = function(x) round(c(mean = mean(x), var = var(x)), 2))
 ```
 
-**Issue:** The output table is cluttered and hard to read.
+**Issue:** Hard to read.
 
 ---
 
@@ -35,18 +35,18 @@ round(goal_summary, 2)
 
 **Options considered:** Points and lines by opponent position; bars grouped in fives; bars grouped in sixes; a home-v-away paired plot of goal difference.
 
-**Issue:** Single positions have only one home and one away match each, so a plot by position is too noisy to read. Groups of five don't divide the 24-team league evenly.
+**Issue:** Single positions have only one home and one away match each, so a plot by position is unclear to read. Groups of five don't divide the 24-team league evenly.
 
 ---
 
-**Final version:** Grouped bars by quarter of the table (6 places each), with the 8-0 shown as a dotted section
+**Final version:** Grouped bars by quarter of the table, in 6's, with the 8-0 shown as a dotted section.
 
 ```r
 a_m$quarter = cut(a_m$opponent_rank, breaks = c(0,6,12,18,24),
                   labels = c("1st-6th", "7th-12th", "13th-18th", "19th-24th"))
 ```
 
-**Decision:** Use quarters of the league (24 ÷ 4 = 6 places), which shows both the home/away gap and the effect of opponent strength in one figure. The 8-0 is drawn dotted so its effect on the average is visible without hiding it.
+**Decision:** Use quarters of the league (24 ÷ 4 = 6 places), which shows both the home/away gap and the effect of opponent strength in one figure. Left the 8-0 dotted to show how it changes the average for the bottom ranked teams.
 
 ## Decision 3: What to model
 
@@ -70,7 +70,7 @@ a_m$quarter = cut(a_m$opponent_rank, breaks = c(0,6,12,18,24),
 
 **Options considered:** Negative binomial; ordinal model on win/draw/loss; linear model on goal difference; Poisson.
 
-**Issue:** Negative binomial is only needed if the variance is much larger than the mean; an ordinal model loses the goal counts; a linear model treats goals as continuous.
+**Issue:** Negative binomial is only needed if the variance is much larger than the mean. An ordinal model loses the goal counts and a linear model treats goals as continuous.
 
 ---
 
@@ -86,7 +86,7 @@ a_m$quarter = cut(a_m$opponent_rank, breaks = c(0,6,12,18,24),
 
 **First attempt:** Two separate models, one for goals scored and one for goals conceded.
 
-**Issue:** The brief allows one model per question, and two models can't test whether venue and opponent affect scoring and conceding equally.
+**Issue:** Can only have one model per question.
 
 ---
 
@@ -135,7 +135,7 @@ team_goals$position_advantage = ifelse(team_goals$scored == 1,
                                        team_goals$opponent_rank, -team_goals$opponent_rank)
 ```
 
-**Decision:** One effect means a weaker opponent gives more goals scored and fewer conceded. Final league position is the only measure of opponent strength available; limitation: it is measured at the end of the season, not at the time of each match.
+**Decision:** One effect means a weaker opponent gives more goals scored and fewer conceded. Final league position is the only measure of opponent strength available. A weakness though is that the opponent strength is measured by their final position in the table rather than tracking it by gameweeks.
 
 ---
 
@@ -151,7 +151,7 @@ team_goals$position_advantage = ifelse(team_goals$scored == 1,
 
 **Final version:** Constant percentage change per place. Quarters used for the EDA figure only.
 
-**Decision:** Keep the simplest form. A separate check of this assumption was considered but dropped to keep the analysis focused on the marked fit checks.
+**Decision:** Keeps it simple.
 
 ---
 
@@ -162,7 +162,7 @@ team_goals$position_advantage = ifelse(team_goals$scored == 1,
 
 **First attempt:** Read p-values from `summary(full_model)` and drop non-significant terms.
 
-**Issue:** In the full model nothing looked significant, because the terms overlap heavily; R also has no automatic function that drops by largest p-value.
+**Issue:** Wanted an automatic way to reduce the model, but that can't be done with p values, only AIC.
 
 ---
 
@@ -203,7 +203,7 @@ team_goals$position_advantage = ifelse(team_goals$scored == 1,
 
 **Options considered:** Remove it; keep it; keep it and check its influence.
 
-**Issue:** It is far above every other score and could pull the estimates.
+**Issue:** It's their largest result by far and looks influential.
 
 ---
 
