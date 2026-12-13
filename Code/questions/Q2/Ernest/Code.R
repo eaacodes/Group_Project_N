@@ -59,6 +59,9 @@ round(goal_summary, 2)
 ###############################################
 # figure 1
 
+# bar graphs of both goals scored and conceded, grouped into quarters, 
+# 1st-6th, 7th-12th, 13th-18th, 19th-24th
+
 #decided between grouped bars in groups of 6, 1-6, 7-12, 13-18, 19-24
 #or a grouped goal difference of spots. Paired home-v-away plot
 
@@ -68,26 +71,29 @@ means = function(y, keep = TRUE)
   tapply(y[keep], list(a_m$home_away[keep], a_m$quarter[keep]), mean)[c("Home","Away"), ]
 exc_8_0 = a_m$goals_scored < 8
 
-pdf("figure1.pdf", width = 8, height = 3.3)
-par(mfrow = c(1,2), mar = c(4.2, 4.2, 2, 0.5))
+round(means(a_m$goals_scored), 2); round(means(a_m$goals_conceded), 2)
+# Figure 1 values: home better than away in 7 of the 8 comparisons
+
+pdf("q2_figure1.pdf", width = 6.3, height = 1.45, pointsize = 8)
+par(mfrow = c(1,2), mar = c(3.0, 3.4, 1.2, 0.5), mgp = c(1.9, 0.55, 0))
 b = barplot(means(a_m$goals_scored, exc_8_0), beside=TRUE, col=c("steelblue","tomato"),
-            ylim=c(0,3.8), cex.names=0.8, main="Goals scored", ylab="Mean goals per match",
-            xlab="Opponent's final table position", legend.text=c("Home","Away"),
+            ylim=c(0,3.8), main="Goals scored by Ashford", ylab="Goals per match",
+            xlab="Opponent's final league position", legend.text=c("Home","Away"),
             args.legend=list(x="topleft",bty="n"))
 rect(b[1,4]-0.5, means(a_m$goals_scored, exc_8_0)[1,4],b[1,4]+0.5,
      means(a_m$goals_scored)[1,4], lty=2, border="black")
-text(b[1,4], means(a_m$goals_scored)[1,4]+0.15, "incl. 8-0 win")
+text(b[1,4]-0.5, means(a_m$goals_scored)[1,4]-0.2, "incl. 8-0 win", pos=2)
 barplot(means(a_m$goals_conceded), beside=TRUE, col=c("steelblue","tomato"),
-        ylim=c(0,3.8), cex.names=0.8, main="Goals conceded", xlab="Opponent's final table position")
+        ylim=c(0,3.8), main="Goals conceded by Ashford", xlab="Opponent's final table position",
+        legend.text=c("Home","Away"), args.legend=list(x="topright",bty="n"))
 par(mfrow = c(1,1))
 dev.off()
-# saves Figure 1 at a fixed size for the report
+# saves Figure 1 at its printed size (16 cm wide) for the report
 
 round(c(incl = means(a_m$goals_scored)[1,4], excl = means(a_m$goals_scored, exc_8_0)[1,4]), 2)
 # home goals vs 19th-24th, with and without the 8-0
 
-# bar graphs of both goals scored and conceded, grouped into quarters, 
-# 1st-6th, 7th-12th, 13th-18th, 19th-24th
+
 
 #-------------------------------------------------------------------------------
 # Model Choice
@@ -130,29 +136,3 @@ final_model = step(full_model, direction="backward", test = "Chisq")
 #gives the final model output after removing terms until AIC stops reducing.
 
 summary(final_model)
-
-#-------------------------------------------------------------------------------
-# Model fit
-
-# Deviance goodness of fit
-# Dispersion: sum(Pearson residuals^2) / residual df (degrees of freedom)
-# Std dev. res. vs fitted values
-# Normal QQ-Plot
-# Possibly check with / without the 8-0, outlier, influential point etc
-# Check that goals scored and conceded in a match are independent since W/D/L assume so.
-# Correlation of residuals for scored vs conceded should be near 0. 
-
-#-------------------------------------------------------------------------------
-# Results and their uncertainty
-# Rate ratios: exp(cbind(coef(final_model), confint(final_model)))
-# Confidence intervals
-# Win / Draw / Loss probabilities (dpois())
-# Table showing some key results
-
-#-------------------------------------------------------------------------------
-# Interpretations
-
-# Ashford expect to score x times higher etc
-# Ratios with their CI's
-# Explain key findings and how they matter to Ashford
-
