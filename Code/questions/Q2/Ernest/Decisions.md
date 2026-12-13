@@ -209,4 +209,4 @@ team_goals$position_advantage = ifelse(team_goals$scored == 1,
 
 **Final version:** Kept in the data and shown dotted in Figure 1.
 
-**Decision:** The impact of that singular result would be decided when doing the model diagnostics and whether it skews the results.
+**Decision:** Has to be kept in. It's not uncommon in football and the impact of that singular result would be decided when doing the model diagnostics and whether it skews the results.
