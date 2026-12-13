@@ -1,3 +1,6 @@
+#Q2
+
+#-------------------------------------------------------------------------------
 # Setting up the data
 
 # Ashford matches
@@ -5,7 +8,7 @@ a_m = read.csv("Data/ashford_matches.csv")
 
 a_m$match = seq_len(nrow(a_m))
 # gives a number for each match played against a specific rank
-# for example, the matches against rank 1 are 1 & 2
+# for example, the matches against rank 1 are 1 & 2 
 # matches against rank 2 are 3 & 4
 # and it continues to rank 24: 45 & 46
 
@@ -13,7 +16,7 @@ a_m$home = as.integer(a_m$home_away == "Home")
 # creating a home / away indicator; With home being 1 and away being 0.
 
 a_m$result = factor(ifelse(a_m$goals_scored > a_m$goals_conceded, "Win",
-                    ifelse(a_m$goals_scored == a_m$goals_conceded, "Draw", "Loss")),
+                           ifelse(a_m$goals_scored == a_m$goals_conceded, "Draw", "Loss")),
                     levels = c("Loss", "Draw", "Win"))
 # gives the conditions for wins, draws and losses, adds them to the dataset.
 
@@ -62,20 +65,26 @@ round(goal_summary, 2)
 a_m$quarter = cut(a_m$opponent_rank, breaks = c(0,6,12,18,24),
                   labels = c("1st-6th", "7th-12th", "13th-18th", "19th-24th"))
 means = function(y, keep = TRUE)
-    tapply(y[keep], list(a_m$home_away[keep], a_m$quarter[keep]), mean)[c("Home","Away"), ]
+  tapply(y[keep], list(a_m$home_away[keep], a_m$quarter[keep]), mean)[c("Home","Away"), ]
 exc_8_0 = a_m$goals_scored < 8
 
-par(mfrow = c(1,2))
+pdf("figure1.pdf", width = 8, height = 3.3)
+par(mfrow = c(1,2), mar = c(4.2, 4.2, 2, 0.5))
 b = barplot(means(a_m$goals_scored, exc_8_0), beside=TRUE, col=c("steelblue","tomato"),
-            ylim=c(0,3.5), main="Goals scored", ylab="Mean goals per match",
+            ylim=c(0,3.8), cex.names=0.8, main="Goals scored", ylab="Mean goals per match",
             xlab="Opponent's final table position", legend.text=c("Home","Away"),
             args.legend=list(x="topleft",bty="n"))
 rect(b[1,4]-0.5, means(a_m$goals_scored, exc_8_0)[1,4],b[1,4]+0.5,
      means(a_m$goals_scored)[1,4], lty=2, border="black")
-text(b[1,4], means(a_m$goals_scored)[1,4]+0.15, "incl. 8-0")
+text(b[1,4], means(a_m$goals_scored)[1,4]+0.15, "incl. 8-0 win")
 barplot(means(a_m$goals_conceded), beside=TRUE, col=c("steelblue","tomato"),
-        ylim=c(0,3.5),main="Goals conceded", xlab="Opponent's final table position")
+        ylim=c(0,3.8), cex.names=0.8, main="Goals conceded", xlab="Opponent's final table position")
 par(mfrow = c(1,1))
+dev.off()
+# saves Figure 1 at a fixed size for the report
+
+round(c(incl = means(a_m$goals_scored)[1,4], excl = means(a_m$goals_scored, exc_8_0)[1,4]), 2)
+# home goals vs 19th-24th, with and without the 8-0
 
 # bar graphs of both goals scored and conceded, grouped into quarters, 
 # 1st-6th, 7th-12th, 13th-18th, 19th-24th
