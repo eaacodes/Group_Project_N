@@ -209,4 +209,4 @@ team_goals$position_advantage = ifelse(team_goals$scored == 1,
 
 **Final version:** Kept in the data and shown dotted in Figure 1.
 
-**Decision:** There's no reason to think it's an error. Whether the model's conclusions depend on this one match was left to the model fit stage, since that can only be judged once the final model is chosen.
+**Decision:** The impact of that singular result would be decided when doing the model diagnostics and whether it skews the results.
