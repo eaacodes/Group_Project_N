@@ -238,4 +238,3 @@ legend("topleft", legend = paste("Age", plot_ages), col = cols, lty = 1, lwd = 2
 m_sens <- update(m_final, . ~ . + prev_injuries:load_c)
 round(exp(cbind(OR = coef(m_sens), confint(m_sens))), 3)
 
-sessionInfo()
