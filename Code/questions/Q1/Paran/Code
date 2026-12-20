@@ -1,9 +1,4 @@
 # Q1: which players are most at risk of injury, and when does training load matter?
-
-library(MASS)
-library(lme4)
-library(arm) # binnedplot (Week 5 practical)
-
 players <- read.csv("League Players.csv")
 
 players$position <- factor(players$position, levels = c("DEF", "FWD", "GK", "MID")) # DEF as reference
