@@ -229,13 +229,13 @@ Home advantage and opponent position are still significant without it, but score
 
 **Outcome:** Still kept in. An 8-0 is rare, but it's a real result and not an error. The report says which findings change without it.
 
-## Decision 12: Straight line or curve for opponent position
+## Decision 12: Straight line or (quadratic) curve for opponent position
 
 **Date:** 21 Dec 2026
 
 **Options considered:** Keep the straight-line effect, add a squared term, check the squared term with and without the 8-0.
 
-**Issue:** The model assumes each league place has the same effect on expected goals (as a ratio), and that might not be true across the whole table.
+**Issue:** The model assumes each league place has the same effect on expected goals (as a ratio), and that might not be true across the whole league table.
 
 ---
 
@@ -248,6 +248,6 @@ Home advantage and opponent position are still significant without it, but score
 | All 46 matches | 4.26 | 0.039 | 231.3 | 229.0 |
 | Without the 8-0 | 1.84 | 0.18 | 219.6 | 219.8 |
 
-The curve fits better with all 46 matches, but not without the 8-0, which we already know is influential (Decision 11). So the evidence for it depends on one match. Home advantage is 1.97 either way, so we kept the simpler model.
+The curve fits better with all 46 matches, but this is only due to the 8-0 result, which we already know is influential (Decision 11). So the evidence for it depends on one match and a decision like this shouldn't be based on a singular match. Home advantage is 1.97 either way, so we kept the simpler model.
 
 **Code:** Q2_quadratic_check.R
