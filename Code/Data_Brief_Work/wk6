@@ -1,6 +1,6 @@
 # Week 6
 
-# PART 1: ASHFORD UNITED MATCH DATA
+# Part 1: Ashford United Match Data
 
 # Load match data
 ashford <- read.csv("ashford_matches_individual.csv")
@@ -30,7 +30,8 @@ boxplot(goals_scored ~ home_away,
         col = c("lightblue", "lightcoral"))
 
 
-# PART 2: POISSON REGRESSION MODELS
+# Part 2: Poisson Regression Models
+
 
 # Model 1: shots on target only
 ashford_model1 <- glm(
@@ -52,12 +53,12 @@ summary(ashford_model2)
 
 # Exponentiated coefficients
 exp(coef(ashford_model2))
-# RESULT: each extra shot on target multiplies expected goals by about 1.42.
+# result: each extra shot on target multiplies expected goals by about 1.42.
 # Home is about 1.34 times away, but this isn't significant (p = 0.318)
 
 # Is home/away significant?
 anova(ashford_model1, ashford_model2, test = "Chisq")
-# RESULT: p = 0.313, so home/away isn't significant once shots on target is included
+# result: p = 0.313, so home/away isn't significant once shots on target is included
 
 # Model 2 again with square-root link
 ashford_sqrt <- glm(
@@ -70,7 +71,7 @@ summary(ashford_sqrt)
 
 # Compare the two links
 AIC(ashford_model2, ashford_sqrt)
-# RESULT: log link has the lower AIC (116.4 vs 118.1), so I kept the log link
+# result: log link has the lower AIC (116.4 vs 118.1), so I kept the log link
 
 # Observed (solid) and fitted (open) goals
 par(mfrow = c(1, 2))
@@ -81,7 +82,7 @@ plot(ashford$goals_scored, pch = 19, main = "Square-root link",
      xlab = "Match", ylab = "Goals Scored")
 points(fitted(ashford_sqrt))
 par(mfrow = c(1, 1))
-# RESULT: the two are similar for most matches, but the log link is much closer for
+# result: the two are similar for most matches, but the log link is much closer for
 # match 8 (8 goals, fitted 8.2 with log and 5.3 with square-root)
 
 # Model 3: Add opponent rank
@@ -93,7 +94,7 @@ ashford_model3 <- glm(
 )
 
 anova(ashford_model2, ashford_model3, test = "Chisq")
-# RESULT: p = 0.267, so opponent rank doesn't improve the model
+# result: p = 0.267, so opponent rank doesn't improve the model
 
 # Model 4: Add possession
 ashford_model4 <- glm(
@@ -104,16 +105,16 @@ ashford_model4 <- glm(
 )
 
 anova(ashford_model2, ashford_model4, test = "Chisq")
-# RESULT: p = 0.311, so possession doesn't improve the model either
+# result: p = 0.311, so possession doesn't improve the model either
 
 # Goodness-of-fit test for Model 2
 1 - pchisq(deviance(ashford_model2), df.residual(ashford_model2))
-# RESULT: p = 0.871, so no evidence of lack of fit
+# result: p = 0.871, so no evidence of lack of fit
 
 # Pearson dispersion statistic
 sum(residuals(ashford_model2, type = "pearson")^2) /
   df.residual(ashford_model2)
-# RESULT: 0.65, below 1, so no sign of overdispersion
+# result: 0.65, below 1, so no sign of overdispersion
 
 # Residual plots for Model 2
 plot(fitted(ashford_model2), rstandard(ashford_model2),
@@ -132,13 +133,13 @@ abline(h = 4 / nrow(ashford), col = "red", lty = 2)
 plot(hatvalues(ashford_model2), rstandard(ashford_model2),
      xlab = "Leverage", ylab = "Standardised deviance residuals")
 abline(v = 2 * 3 / nrow(ashford), col = "red", lty = 2)
-# RESULT: residuals are all between -2 and 2 with no clear pattern, but the QQ-plot
+# result: residuals are all between -2 and 2 with no clear pattern, but the QQ-plot
 # leaves the line in the tails. No Cook's distance is above 4/n (0.087), so the red
 # line is off the top of that plot. Matches 8 and 31 have high leverage
 
 # Refit without match 8 (highest leverage, 10 shots on target)
 summary(update(ashford_model2, data = ashford[-8, ]))
-# RESULT: shots on target is still significant (p < 0.001) and home/away still isn't
+# result: shots on target is still significant (p < 0.001) and home/away still isn't
 
 
 # PART 3: PLAYER INJURY DATA
@@ -180,7 +181,7 @@ summary(injury_model1)
 
 # Can the interaction be dropped?
 drop1(injury_model1, test = "Chisq")
-# RESULT: p = 0.179, so the interaction can be dropped
+# result: p = 0.179, so the interaction can be dropped
 
 # Model without interaction
 injury_model2 <- glm(
@@ -191,7 +192,7 @@ injury_model2 <- glm(
 
 summary(injury_model2)
 drop1(injury_model2, test = "Chisq")
-# RESULT: age group is significant (p < 0.001) but position isn't (p = 0.263),
+# result: age group is significant (p < 0.001) but position isn't (p = 0.263),
 # so position can be dropped as well
 
 # Final model with age group only
@@ -205,10 +206,10 @@ summary(injury_model3)
 
 # Intercept = injury rate for 24 and under, others = rate ratios
 exp(coef(injury_model3))
-# RESULT: injury rate is about 0.128 (12.8%) for 24 and under. Compared with them,
+# result: injury rate is about 0.128 (12.8%) for 24 and under. Compared with them,
 # it's about 1.55 times as high for 25-29 and 2.63 times as high for 30 and over
 
 # Goodness-of-fit test for the final model
 1 - pchisq(deviance(injury_model3), df.residual(injury_model3))
-# RESULT: p = 0.168, so the model fits well
+# result: p = 0.168, so the model fits well
 
