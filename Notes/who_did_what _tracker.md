@@ -15,5 +15,4 @@ Tracked personal decisions on the coding with my Q2 decision log.
 on Overleaf. Revised Figure 1 for the report and checked that the code reproduces every number in the report.
 
 Simra
-Week 6 and Week 10 practicals in relation to data brief
-Q1
+Week 6 and Week 10 practicals in relation to data brief. Question 1
