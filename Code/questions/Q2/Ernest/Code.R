@@ -4,7 +4,7 @@
 # Setting up the data
 
 # Ashford matches
-a_m = read.csv("Data/ashford_matches.csv")
+a_m = read.csv("data_files/ashford_matches.csv")
 
 a_m$match = seq_len(nrow(a_m))
 # gives a number for each match played against a specific rank
@@ -71,8 +71,11 @@ means = function(y, keep = TRUE)
   tapply(y[keep], list(a_m$home_away[keep], a_m$quarter[keep]), mean)[c("Home","Away"), ]
 exc_8_0 = a_m$goals_scored < 8
 
-round(means(a_m$goals_scored), 2); round(means(a_m$goals_conceded), 2)
-# Figure 1 values: home better than away in 7 of the 8 comparisons
+# Figure 1 values
+round(means(a_m$goals_scored), 2)                  # 3.33 at home to the bottom six
+round(means(a_m$goals_scored, exc_8_0), 2)         # 2.40 without the 8-0 win
+round(means(a_m$goals_conceded), 2)                # 2.00 away to the top six; home better in 7 of 8 pairs
+all(table(a_m$opponent_rank, a_m$home_away) == 1)  # every opponent played once home, once away
 
 pdf("q2_figure1.pdf", width = 6.3, height = 1.45, pointsize = 8)
 par(mfrow = c(1,2), mar = c(3.0, 3.4, 1.2, 0.5), mgp = c(1.9, 0.55, 0))
@@ -84,14 +87,11 @@ rect(b[1,4]-0.5, means(a_m$goals_scored, exc_8_0)[1,4],b[1,4]+0.5,
      means(a_m$goals_scored)[1,4], lty=2, border="black")
 text(b[1,4]-0.5, means(a_m$goals_scored)[1,4]-0.2, "incl. 8-0 win", pos=2)
 barplot(means(a_m$goals_conceded), beside=TRUE, col=c("steelblue","tomato"),
-        ylim=c(0,3.8), main="Goals conceded by Ashford", xlab="Opponent's final table position",
+        ylim=c(0,3.8), main="Goals conceded by Ashford", xlab="Opponent's final league position",
         legend.text=c("Home","Away"), args.legend=list(x="topright",bty="n"))
 par(mfrow = c(1,1))
 dev.off()
-# saves Figure 1 at its printed size (16 cm wide) for the report
 
-round(c(incl = means(a_m$goals_scored)[1,4], excl = means(a_m$goals_scored, exc_8_0)[1,4]), 2)
-# home goals vs 19th-24th, with and without the 8-0
 
 
 
@@ -131,6 +131,11 @@ full_model = glm(goals ~ scored * home * position_advantage, family = poisson, d
 
 summary(full_model)
 
+final_model = step(full_model, direction="backward", test = "Chisq")
+# Step does backward elimination selection by AIC
+#gives the final model output after removing terms until AIC stops reducing.
+
+summary(final_model)
 final_model = step(full_model, direction="backward", test = "Chisq")
 # Step does backward elimination selection by AIC
 #gives the final model output after removing terms until AIC stops reducing.
