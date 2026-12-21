@@ -4,7 +4,7 @@
 # Setting up the data
 
 # Ashford matches
-a_m = read.csv("data_files/ashford_matches.csv")
+a_m = read.csv("Data/ashford_matches.csv")
 
 a_m$match = seq_len(nrow(a_m))
 # gives a number for each match played against a specific rank
