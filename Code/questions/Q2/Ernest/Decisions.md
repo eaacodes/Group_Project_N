@@ -207,6 +207,47 @@ team_goals$position_advantage = ifelse(team_goals$scored == 1,
 
 ---
 
-**Final version:** Kept in the data and shown dotted in Figure 1.
+**Final version:** Kept in the data and shown dashed in Figure 1.
 
 **Decision:** Has to be kept in. It's not uncommon in football and the impact of that singular result would be decided when doing the model diagnostics and whether it skews the results.
+
+---
+
+**Update:** 21 Dec 2026
+
+**Check:** Cook's distance, then refitting the model without the 8-0.
+
+**Result:** It is influential. Its Cook's distance is 0.32, above the cut-off of 0.10 from the notes, 8/(n - 2p), and the next largest is 0.04.
+
+| Rate ratio | With the 8-0 | Without it | p without it |
+|---|---|---|---|
+| Home advantage | 1.97 | 1.78 | 0.009 |
+| Opponent position (per place) | 1.055 | 1.041 | 0.010 |
+| Scored vs conceded | 1.56 | 1.40 | 0.12 |
+
+Home advantage and opponent position are still significant without it, but scored vs conceded isn't.
+
+**Outcome:** Still kept in. An 8-0 is rare, but it's a real result and not an error. The report says which findings change without it.
+
+## Decision 12: Straight line or curve for opponent position
+
+**Date:** 21 Dec 2026
+
+**Options considered:** Keep the straight-line effect, add a squared term, check the squared term with and without the 8-0.
+
+**Issue:** The model assumes each league place has the same effect on expected goals (as a ratio), and that might not be true across the whole table.
+
+---
+
+**Final version:** Straight-line effect kept.
+
+**Decision:** We added a squared term to the final model to check this.
+
+| Data used | Chi-squared (1 df) | p | AIC, straight line | AIC, curve |
+|---|---|---|---|---|
+| All 46 matches | 4.26 | 0.039 | 231.3 | 229.0 |
+| Without the 8-0 | 1.84 | 0.18 | 219.6 | 219.8 |
+
+The curve fits better with all 46 matches, but not without the 8-0, which we already know is influential (Decision 11). So the evidence for it depends on one match. Home advantage is 1.97 either way, so we kept the simpler model.
+
+**Code:** Q2_quadratic_check.R
