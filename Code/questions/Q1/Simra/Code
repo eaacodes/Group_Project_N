@@ -7,9 +7,9 @@ d$ageg  <- cut(d$age, c(0, 21, 25, 29, Inf), labels = c("<=21", "22-25", "26-29"
 aggregate(injured ~ prev_injuries, data = d, FUN = mean)
 with(d, tapply(injured, list(ageg, training_load), mean))
 with(d, table(ageg, training_load))       # group sizes
-cor.test(d$age, d$training_load)          # does load rise with age?
+aggregate(training_load ~ ageg, data = d, FUN = mean)   # does load rise with age?
 
-# Model selection (Week 3: drop-in-deviance tests)
+# Model selection
 full <- glm(injured ~ age25 * training_load + prev_injuries + position +
               bmi + minutes_played, family = binomial, data = d)
 drop1(full, test = "Chisq")
@@ -23,18 +23,24 @@ summary(fit)
 m0 <- update(fit, . ~ . - age25:training_load)
 anova(m0, fit, test = "Chisq")
 
-# Odds ratios with 95% profile likelihood intervals
-exp(cbind(OR = coef(fit), confint(fit)))
+# Odds ratios with 95% intervals (estimate +/- 1.96 * SE)
+est <- summary(fit)$coefficients[, "Estimate"]
+se  <- summary(fit)$coefficients[, "Std. Error"]
+exp(cbind(OR = est, low = est - 1.96 * se, high = est + 1.96 * se))
 
-# Odds ratio per extra load level at ages 20, 25 and 30 (Wald intervals)
+# Odds ratio per extra load level at ages 20, 25 and 30
+# (same model, age re-centred so the training_load row is the effect at that age)
 for (a in c(20, 25, 30)) {
-  w <- c(0, 0, 1, 0, a - 25)
-  est <- sum(w * coef(fit))
-  se <- sqrt(drop(t(w) %*% vcov(fit) %*% w))
-  print(c(age = a, round(exp(est + c(OR = 0, low = -1.96, high = 1.96) * se), 2)))
+  d$agec <- d$age - a
+  fita <- glm(injured ~ agec * training_load + prev_injuries,
+              family = binomial, data = d)
+  est <- summary(fita)$coefficients["training_load", "Estimate"]
+  se  <- summary(fita)$coefficients["training_load", "Std. Error"]
+  print(round(c(age = a, OR = exp(est), low = exp(est - 1.96 * se),
+                high = exp(est + 1.96 * se)), 2))
 }
 
-# Fit and diagnostics (Week 4): binary data, so compare grouped counts
+# Fit and diagnostics: binary data, so compare grouped counts
 d$p <- fitted(fit)
 g <- aggregate(cbind(injured, p, v = p * (1 - p), n = 1) ~ ageg + training_load,
                data = d, FUN = sum)
@@ -62,13 +68,6 @@ legend("topleft", paste("Age", ages), lty = 1:3, lwd = 2)
 d$load3 <- d$training_load - 3
 fit3 <- glm(injured ~ age25 * load3 + prev_injuries,
             family = binomial, data = d)
-exp(cbind(OR = coef(fit3), confint(fit3)))
-
-# Hosmer-Lemeshow test for several numbers of groups
-p <- fitted(fit)
-for (k in c(5, 6, 8, 9, 10, 12, 15)) {
-  grp <- cut(p, quantile(p, seq(0, 1, 1/k)), include.lowest = TRUE)
-  O <- tapply(d$injured, grp, sum); E <- tapply(p, grp, sum)
-  H <- sum((O - E)^2 / (E * (1 - E / table(grp))))
-  cat(k, "groups: X-squared =", H, " p =", 1 - pchisq(H, k - 2), "\n")
-}
+est <- summary(fit3)$coefficients[, "Estimate"]
+se  <- summary(fit3)$coefficients[, "Std. Error"]
+exp(cbind(OR = est, low = est - 1.96 * se, high = est + 1.96 * se))
