@@ -1,1 +1,193 @@
-#Specialised Models
+# Week 10
+
+# install.packages("lme4")
+library(lme4)
+library(lattice)
+
+# Load player data
+players <- read.csv("league_players.csv")
+players$team <- as.factor(players$team)
+players$position <- as.factor(players$position)
+
+head(players)
+summary(players)
+
+
+# Part 1: Minutes Played (Random Intercept For Team)
+
+# Players in the same team aren't independent (same manager, same matches),
+# so team is a random effect
+
+# Model 1: team only
+minutes_model1 <- lmer(minutes_played ~ 1 + (1 | team), data = players)
+summary(minutes_model1)
+# Result: average is about 2541 minutes. Team variance is 9880 and residual variance is
+# 494782, so most of the variation is between players in the same team, not between teams
+
+# Model 2: add position
+minutes_model2 <- lmer(minutes_played ~ position + (1 | team), data = players)
+summary(minutes_model2)
+# Result: defenders (baseline) average about 2712 minutes. Forwards play about 604 less,
+# midfielders about 305 less and goalkeepers about 623 more
+
+# Does position improve the model?
+anova(minutes_model1, minutes_model2)
+# Result: p < 0.001 and AIC drops from 9903.8 to 9738.8, so keep position
+
+# Model 3: add training load
+minutes_model3 <- lmer(minutes_played ~ position + training_load + (1 | team),
+                       data = players)
+summary(minutes_model3)
+# Result: each extra point of training load goes with about 141 more minutes. Compared
+# with defenders, forwards play about 621 less, midfielders 322 less and goalkeepers 580 more
+
+# 95% confidence interval for training load
+140.65 + c(-1.96, 1.96) * 24.31
+# Result: between about 93 and 188 more minutes per point of training load
+
+anova(minutes_model2, minutes_model3)
+# Result: p < 0.001 and AIC drops from 9738.8 to 9708.0, so keep training load
+
+# Model equation (player j in team i, DEF is the baseline)
+# minutes_ij = b0 + b1*FWD + b2*GK + b3*MID + b4*training_load + b_i + e_ij
+# b_i ~ N(0, sigma_team^2), e_ij ~ N(0, sigma^2)
+
+# Random effects (BLUPs) for each team
+ranef(minutes_model3)
+# Result: Jarrow Athletic has the highest team effect (about +97 minutes) and
+# Stanwick City the lowest (about -123)
+
+
+# Part 2: Random Slopes
+
+# Model 4: add age
+minutes_model4 <- lmer(minutes_played ~ position + training_load + I(age - 25) +
+                         (1 | team), data = players)
+summary(minutes_model4)
+
+# Model 5: let the effect of age vary by team
+minutes_model5 <- lmer(minutes_played ~ position + training_load + I(age - 25) +
+                         (I(age - 25) | team), data = players)
+summary(minutes_model5)
+# gives a "singular fit" message because the slopes hardly vary between teams
+
+# Do we need the varying slopes?
+anova(minutes_model4, minutes_model5)
+# Result: p = 0.946 and AIC is lower without them, so varying slopes aren't needed
+
+# Do we need age at all?
+anova(minutes_model3, minutes_model4)
+# Result: p = 0.850, so age isn't needed either. Model 3 is the final model
+
+
+# Part 3: Prediction
+
+# Conditional fitted values (include team effect)
+fitted_cond <- fitted(minutes_model3)
+
+# Marginal fitted values (for a new team) = conditional - BLUP
+re <- ranef(minutes_model3)$team[ , "(Intercept)"]
+fitted_marg <- fitted_cond - re[ players$team ]
+
+head(cbind(fitted_cond, fitted_marg))
+# Result: e.g. player 1 (Ashford defender, training load 4) is 2870 with the team effect
+# and 2838 for the same type of player in a new team
+
+
+# Part 4: Model Diagnostics
+
+PearsonRes <- residuals(minutes_model3, type = "pearson")
+FittedVals <- fitted(minutes_model3)
+
+# Residuals by team
+xyplot(PearsonRes ~ team, data = players,
+       xlab = "Team", ylab = "Residuals",
+       scales = list(x = list(rot = 90)))
+
+# Residuals against fitted values, by position
+xyplot(PearsonRes ~ FittedVals | players$position,
+       xlab = "Fitted values", ylab = "Pearson residuals")
+# Result: residuals are centred around 0 with similar spread in each team. Goalkeepers are
+# cut off at the top because nobody can play more than 3960 minutes
+
+# QQ-plots of residuals and random intercepts
+par(mfrow = c(1, 2))
+qqnorm(PearsonRes, main = "QQ-plot: Residuals")
+qqline(PearsonRes)
+qqnorm(re, main = "QQ-plot: Team intercepts")
+qqline(re)
+par(mfrow = c(1, 1))
+# Result: residuals follow the line well. Team intercepts are roughly on the line, but
+# there are only 24 teams so it's harder to judge
+
+
+# Part 5: Injury (Binomial Mixed Model)
+
+# injured is 0/1, so glmer with binomial instead of lmer
+
+# Model 1: team only
+injury_glmm1 <- glmer(injured ~ (1 | team),
+                      data = players, family = binomial)
+summary(injury_glmm1)
+# Result: team variance is only 0.024, so injury rates are similar across teams
+
+# Model 2: add age and previous injuries
+injury_glmm2 <- glmer(injured ~ I(age - 25) + prev_injuries + (1 | team),
+                      data = players, family = binomial)
+summary(injury_glmm2)
+
+# Odds ratios
+exp(0.10936)    # age
+exp(0.52193)    # previous injuries
+# Result: each extra year of age multiplies the odds of injury by about 1.12, and each
+# previous injury by about 1.69. Both are significant (p < 0.001)
+
+anova(injury_glmm1, injury_glmm2)
+# Result: p < 0.001, so age and previous injuries improve the model
+
+# Random effects for each team (positive = higher injury risk)
+# no standard errors in the summary because they are predicted, not estimated
+ranef(injury_glmm2)
+# Result: Grantwick FC is highest (0.116) and Penwick Rangers lowest (-0.050), but all are
+# close to 0
+
+# Model 3: add training load
+injury_glmm3 <- glmer(injured ~ I(age - 25) + prev_injuries + training_load +
+                        (1 | team), data = players, family = binomial)
+summary(injury_glmm3)
+# gives a "singular fit" message because the team variance is estimated as 0
+
+anova(injury_glmm2, injury_glmm3)
+# Result: p = 0.003, so training load improves the model as well
+
+# Model equation (p_ij = probability player j in team i is injured)
+# log(p_ij / (1 - p_ij)) = b0 + b1*(age - 25) + b2*prev_injuries + b3*training_load + b_i
+# b_i ~ N(0, sigma_team^2)
+
+# Odds ratios
+exp(0.10533)    # age
+exp(0.51129)    # previous injuries
+exp(0.32005)    # training load
+# Result: each extra year of age multiplies the odds of injury by about 1.11, each previous
+# injury by about 1.67 and each extra point of training load by about 1.38
+
+# Same model without the team effect
+injury_glm <- glm(injured ~ I(age - 25) + prev_injuries + training_load,
+                  data = players, family = binomial)
+summary(injury_glm)
+
+# 95% confidence intervals for the odds ratios (estimate +/- 1.96 * SE)
+exp(0.10533 + c(-1.96, 1.96) * 0.02908)    # age
+exp(0.51129 + c(-1.96, 1.96) * 0.09112)    # previous injuries
+exp(0.32005 + c(-1.96, 1.96) * 0.11028)    # training load
+# Result: 1.05 to 1.18 for age, 1.39 to 1.99 for previous injuries and 1.11 to 1.71 for
+# training load
+
+AIC(injury_glm, injury_glmm3)
+# Result: AIC is lower without the team effect (547.3 vs 549.3) and the team variance is 0,
+# so the ordinary binomial GLM is enough here
+
+# Injury probability for a 30 year old with 2 previous injuries and training load 3
+eta <- -3.15540 + 0.10533 * (30 - 25) + 0.51129 * 2 + 0.32005 * 3
+exp(eta) / (1 + exp(eta))
+# Result: about 0.34, so a 34% chance of being injured
