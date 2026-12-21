@@ -3,7 +3,7 @@
 # Part 1: Ashford United Match Data
 
 # Load match data
-ashford <- read.csv("ashford_matches_individual.csv")
+ashford <- read.csv("ashford_matches.csv")
 
 # Inspect data
 head(ashford)
@@ -30,39 +30,49 @@ boxplot(goals_scored ~ home_away,
         col = c("lightblue", "lightcoral"))
 
 
+# Goals scored against opponent rank
+plot(ashford$opponent_rank, ashford$goals_scored,
+     xlab = "Opponent Rank", ylab = "Goals Scored")
+
+
 # Part 2: Poisson Regression Models
 
-
-# Model 1: shots on target only
+# Model 1: home/away and opponent rank
 ashford_model1 <- glm(
-  goals_scored ~ shots_on_target,
+  goals_scored ~ home_away + opponent_rank,
   family = poisson(link = "log"),
   data = ashford
 )
 
 summary(ashford_model1)
 
-# Model 2: add home/away
+# Exponentiated coefficients
+exp(coef(ashford_model1))
+# Result: expected goals at home are about 2 times those away. Each place lower 
+# the opponent finished multiplies expected goals by about 1.06
+
+# 95% confidence intervals (estimate +/- 1.96 * SE)
+exp(0.69315 + c(-1.96, 1.96) * 0.27386)    # home
+exp(0.05435 + c(-1.96, 1.96) * 0.01939)    # opponent rank
+# Result: 1.17 to 3.42 for home and 1.02 to 1.10 for opponent rank
+
+# Can either variable be dropped?
+drop1(ashford_model1, test = "Chisq")
+# Result: no, both are significant (p = 0.009 for home/away, p = 0.004 for opponent rank)
+
+# Model 2: add interaction
 ashford_model2 <- glm(
-  goals_scored ~ home_away + shots_on_target,
+  goals_scored ~ home_away * opponent_rank,
   family = poisson(link = "log"),
   data = ashford
 )
 
-summary(ashford_model2)
+drop1(ashford_model2, test = "Chisq")
+# Result: p = 0.548, so the interaction isn't needed
 
-# Exponentiated coefficients
-exp(coef(ashford_model2))
-# result: each extra shot on target multiplies expected goals by about 1.42.
-# Home is about 1.34 times away, but this isn't significant (p = 0.318)
-
-# Is home/away significant?
-anova(ashford_model1, ashford_model2, test = "Chisq")
-# result: p = 0.313, so home/away isn't significant once shots on target is included
-
-# Model 2 again with square-root link
+# Model 1 again with square-root link
 ashford_sqrt <- glm(
-  goals_scored ~ home_away + shots_on_target,
+  goals_scored ~ home_away + opponent_rank,
   family = poisson(link = "sqrt"),
   data = ashford
 )
@@ -70,79 +80,60 @@ ashford_sqrt <- glm(
 summary(ashford_sqrt)
 
 # Compare the two links
-AIC(ashford_model2, ashford_sqrt)
-# result: log link has the lower AIC (116.4 vs 118.1), so I kept the log link
+AIC(ashford_model1, ashford_sqrt)
+# Result: log link has the lower AIC (133.4 vs 134.9), so I kept the log link
 
 # Observed (solid) and fitted (open) goals
 par(mfrow = c(1, 2))
 plot(ashford$goals_scored, pch = 19, main = "Log link",
      xlab = "Match", ylab = "Goals Scored")
-points(fitted(ashford_model2))
+points(fitted(ashford_model1))
 plot(ashford$goals_scored, pch = 19, main = "Square-root link",
      xlab = "Match", ylab = "Goals Scored")
 points(fitted(ashford_sqrt))
 par(mfrow = c(1, 1))
-# result: the two are similar for most matches, but the log link is much closer for
-# match 8 (8 goals, fitted 8.2 with log and 5.3 with square-root)
+# Result: both links give similar fitted values, and both are  below the 8 goals
+# in match 8 (3.0 with log and 2.5 with square-root)
 
-# Model 3: Add opponent rank
-ashford_model3 <- glm(
-  goals_scored ~ home_away + shots_on_target +
-    opponent_rank,
-  family = poisson(link = "log"),
-  data = ashford
-)
-
-anova(ashford_model2, ashford_model3, test = "Chisq")
-# result: p = 0.267, so opponent rank doesn't improve the model
-
-# Model 4: Add possession
-ashford_model4 <- glm(
-  goals_scored ~ home_away + shots_on_target +
-    possession,
-  family = poisson(link = "log"),
-  data = ashford
-)
-
-anova(ashford_model2, ashford_model4, test = "Chisq")
-# result: p = 0.311, so possession doesn't improve the model either
-
-# Goodness-of-fit test for Model 2
-1 - pchisq(deviance(ashford_model2), df.residual(ashford_model2))
-# result: p = 0.871, so no evidence of lack of fit
+# Goodness-of-fit test for Model 1
+1 - pchisq(deviance(ashford_model1), df.residual(ashford_model1))
+# Result: p = 0.221, so no evidence of lack of fit
 
 # Pearson dispersion statistic
-sum(residuals(ashford_model2, type = "pearson")^2) /
-  df.residual(ashford_model2)
-# result: 0.65, below 1, so no sign of overdispersion
+sum(residuals(ashford_model1, type = "pearson")^2) /
+  df.residual(ashford_model1)
+# Result: 0.99, very close to 1, so no sign of overdispersion
 
-# Residual plots for Model 2
-plot(fitted(ashford_model2), rstandard(ashford_model2),
+# Residual plots for Model 1
+plot(fitted(ashford_model1), rstandard(ashford_model1),
      xlab = "Fitted values", ylab = "Standardised deviance residuals")
 abline(h = 0, col = "red", lty = 2)
 
-qqnorm(rstandard(ashford_model2))
-qqline(rstandard(ashford_model2), col = "red")
+qqnorm(rstandard(ashford_model1))
+qqline(rstandard(ashford_model1), col = "red")
 
 # Cook's distances
-plot(cooks.distance(ashford_model2), type = "h",
+plot(cooks.distance(ashford_model1), type = "h",
      xlab = "Match", ylab = "Cook's distance")
 abline(h = 4 / nrow(ashford), col = "red", lty = 2)
 
-# Leverage (Model 2 has 3 coefficients)
-plot(hatvalues(ashford_model2), rstandard(ashford_model2),
+# Leverage (Model 1 has 3 coefficients)
+plot(hatvalues(ashford_model1), rstandard(ashford_model1),
      xlab = "Leverage", ylab = "Standardised deviance residuals")
 abline(v = 2 * 3 / nrow(ashford), col = "red", lty = 2)
-# result: residuals are all between -2 and 2 with no clear pattern, but the QQ-plot
-# leaves the line in the tails. No Cook's distance is above 4/n (0.087), so the red
-# line is off the top of that plot. Matches 8 and 31 have high leverage
+# Result: match 8 stands out. It has the largest residual (2.6) and leverage, and a Cook's
+# distance of 0.64, far above 4/n (0.087)
 
-# Refit without match 8 (highest leverage, 10 shots on target)
-summary(update(ashford_model2, data = ashford[-8, ]))
-# result: shots on target is still significant (p < 0.001) and home/away still isn't
+# Refit without match 8
+ashford_no8 <- update(ashford_model1, data = ashford[-8, ])
+summary(ashford_no8)
+drop1(ashford_no8, test = "Chisq")
+# Result: neither variable is significant at 5% without match 8 (p = 0.058 for home/away,
+# p = 0.102 for opponent rank). The effects go the same way but are smaller, so these
+# results depend a lot on one match
 
 
-# PART 3: PLAYER INJURY DATA
+# Part 3: Player Injury Data
 
 # Load player data
 players <- read.csv("league_players.csv")
@@ -168,7 +159,7 @@ injury_data <- aggregate(cbind(injured, players) ~ position + age_group,
 injury_data
 
 
-# PART 4: INJURY RATE MODELS
+# Part 4: Injury Rate Models
 
 # Offset used because the groups are different sizes
 injury_model1 <- glm(
@@ -181,7 +172,7 @@ summary(injury_model1)
 
 # Can the interaction be dropped?
 drop1(injury_model1, test = "Chisq")
-# result: p = 0.179, so the interaction can be dropped
+# Result: p = 0.179, so the interaction can be dropped
 
 # Model without interaction
 injury_model2 <- glm(
@@ -192,7 +183,7 @@ injury_model2 <- glm(
 
 summary(injury_model2)
 drop1(injury_model2, test = "Chisq")
-# result: age group is significant (p < 0.001) but position isn't (p = 0.263),
+# Result: age group is significant (p < 0.001) but position isn't (p = 0.263),
 # so position can be dropped as well
 
 # Final model with age group only
@@ -206,10 +197,14 @@ summary(injury_model3)
 
 # Intercept = injury rate for 24 and under, others = rate ratios
 exp(coef(injury_model3))
-# result: injury rate is about 0.128 (12.8%) for 24 and under. Compared with them,
+# Result: injury rate is about 0.128 (12.8%) for 24 and under. Compared with them,
 # it's about 1.55 times as high for 25-29 and 2.63 times as high for 30 and over
+
+# 95% confidence intervals
+exp(0.4372 + c(-1.96, 1.96) * 0.2178)    # 25-29
+exp(0.9679 + c(-1.96, 1.96) * 0.2561)    # 30 and over
+# Result: 1.01 to 2.37 for 25-29 and 1.59 to 4.35 for 30 and over
 
 # Goodness-of-fit test for the final model
 1 - pchisq(deviance(injury_model3), df.residual(injury_model3))
-# result: p = 0.168, so the model fits well
-
+# Result: p = 0.168, so the model fits well
