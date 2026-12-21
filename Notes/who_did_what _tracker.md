@@ -14,6 +14,6 @@ Tracked personal decisions on the coding with my Q2 decision log.
 **Ernest, 13 Dec 2026:** Wrote the Q2 Data, Methods and model selection sections of the report
 on Overleaf. Revised Figure 1 for the report and checked that the code reproduces every number in the report.
 
-**Simra
+Simra
 Week 6 and Week 10 practicals in relation to data brief
 Q1
