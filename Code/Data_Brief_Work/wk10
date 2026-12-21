@@ -191,3 +191,40 @@ AIC(injury_glm, injury_glmm3)
 eta <- -3.15540 + 0.10533 * (30 - 25) + 0.51129 * 2 + 0.32005 * 3
 exp(eta) / (1 + exp(eta))
 # Result: about 0.34, so a 34% chance of being injured
+
+# Model 4: add interaction between age and training load
+injury_glmm4 <- glmer(injured ~ I(age - 25) * training_load + prev_injuries +
+                        (1 | team), data = players, family = binomial)
+summary(injury_glmm4)
+# gives a "singular fit" message again because the team variance is still 0
+
+anova(injury_glmm3, injury_glmm4)
+# Result: p < 0.001 and AIC drops from 549.3 to 537.3, so the effect of training load
+# depends on age. Model 4 is the final model and matches Q1
+
+# Odds ratio for one extra point of training load at different ages
+exp(0.21635 + 0.11131 * (20 - 25))    # age 20
+exp(0.21635 + 0.11131 * (25 - 25))    # age 25
+exp(0.21635 + 0.11131 * (30 - 25))    # age 30
+# Result: 0.71 at age 20, 1.24 at age 25 and 2.17 at age 30, so a higher training load
+# goes with more injuries mainly for older players
+
+# Odds ratio for previous injuries with 95% confidence interval
+exp(0.52589)
+exp(0.52589 + c(-1.96, 1.96) * 0.09198)
+# Result: each previous injury multiplies the odds of injury by about 1.69 (1.41 to 2.03)
+
+# Same model without the team effect
+injury_glm2 <- glm(injured ~ I(age - 25) * training_load + prev_injuries,
+                   data = players, family = binomial)
+summary(injury_glm2)
+
+AIC(injury_glm2, injury_glmm4)
+# Result: AIC is still lower without the team effect (535.3 vs 537.3), so allowing for
+# teams doesn't change the conclusions
+
+# Injury probability for the same player as before, using Model 4
+eta2 <- -2.88742 - 0.26021 * (30 - 25) + 0.21635 * 3 + 0.52589 * 2 +
+  0.11131 * (30 - 25) * 3
+exp(eta2) / (1 + exp(eta2))
+# Result: about 0.31, so a 31% chance. This replaces the 34% from Model 3
