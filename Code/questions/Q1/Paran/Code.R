@@ -1,6 +1,6 @@
 # Q1: which players are most at risk of injury, and when does training load matter?
 
-# install.packages
+# install.packages(c("MASS","arm","lme4")
 
 library(MASS)
 library(arm)
