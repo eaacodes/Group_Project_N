@@ -1,7 +1,7 @@
 #Contingency Tables I
 
-data_lp = read.csv("league_players.csv")
-data_ap = read.csv("ashford_matches.csv")
+data_lp = read.csv("Data/league_players.csv")
+data_ap = read.csv("Data/ashford_matches.csv")
 
 #home / away x results
 
