@@ -92,9 +92,6 @@ barplot(means(a_m$goals_conceded), beside=TRUE, col=c("steelblue","tomato"),
 par(mfrow = c(1,1))
 dev.off()
 
-
-
-
 #-------------------------------------------------------------------------------
 # Model Choice
 
