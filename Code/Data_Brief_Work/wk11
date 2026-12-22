@@ -4,7 +4,7 @@
 
 library(lme4)
 
-players <- read.csv("League_Players.csv")
+players <- read.csv("league_players.csv")
 players$team <- as.factor(players$team)
 players$position <- as.factor(players$position)
 players$minutes_k <- players$minutes_played / 1000
