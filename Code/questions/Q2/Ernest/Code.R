@@ -136,4 +136,3 @@ final_model = step(full_model, direction="backward", test = "Chisq")
 #gives the final model output after removing terms until AIC stops reducing.
 
 summary(final_model)
-summary(final_model)
