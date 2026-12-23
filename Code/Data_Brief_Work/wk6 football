@@ -1,0 +1,207 @@
+# Week 6 applied to football data
+
+# Part 1: Ashford United Match Data
+
+# Load match data
+ashford <- read.csv("ashford_matches.csv")
+
+# Inspect data
+head(ashford)
+summary(ashford)
+
+# Convert home_away into a factor
+ashford$home_away <- as.factor(ashford$home_away)
+
+# Number of home and away matches
+table(ashford$home_away)
+
+# Average goals scored at home and away
+aggregate(goals_scored ~ home_away,
+          data = ashford,
+          mean)
+
+# Boxplot of goals scored by venue
+boxplot(goals_scored ~ home_away,
+        data = ashford,
+        main = "Goals Scored at Home and Away",
+        xlab = "Match Venue",
+        ylab = "Goals Scored",
+        col = c("lightblue", "lightcoral"))
+
+# Goals scored against opponent rank
+plot(ashford$opponent_rank, ashford$goals_scored,
+     xlab = "Opponent Rank", ylab = "Goals Scored")
+
+
+# Part 2: Poisson Regression Models
+
+# Model 1: home/away and opponent rank
+ashford_model1 <- glm(
+  goals_scored ~ home_away + opponent_rank,
+  family = poisson(link = "log"),
+  data = ashford
+)
+
+summary(ashford_model1)
+
+# Exponentiated coefficients
+exp(coef(ashford_model1))
+# Result: expected goals at home are about 2 times those away. Each place lower the
+# opponent finished multiplies expected goals by about 1.06
+
+# 95% confidence intervals (estimate +/- 1.96 * SE)
+exp(0.69315 + c(-1.96, 1.96) * 0.27386)    # home
+exp(0.05435 + c(-1.96, 1.96) * 0.01939)    # opponent rank
+# Result: 1.17 to 3.42 for home and 1.02 to 1.10 for opponent rank
+
+# Can either variable be dropped?
+drop1(ashford_model1, test = "Chisq")
+# Result: no, both are significant (p = 0.009 for home/away, p = 0.004 for opponent rank)
+
+# Model 2: add interaction
+ashford_model2 <- glm(
+  goals_scored ~ home_away * opponent_rank,
+  family = poisson(link = "log"),
+  data = ashford
+)
+
+drop1(ashford_model2, test = "Chisq")
+# Result: p = 0.548, so the interaction isn't needed
+
+# Model 1 again with square-root link
+ashford_sqrt <- glm(
+  goals_scored ~ home_away + opponent_rank,
+  family = poisson(link = "sqrt"),
+  data = ashford
+)
+
+summary(ashford_sqrt)
+
+# Result: from the summaries, the log link has the lower AIC (133.43 vs 134.85) and
+# deviance (49.79 vs 51.21), so I kept the log link
+
+# Observed (solid) and fitted (open) goals
+par(mfrow = c(1, 2))
+plot(ashford$goals_scored, pch = 19, main = "Log link",
+     xlab = "Match", ylab = "Goals Scored")
+points(fitted(ashford_model1))
+plot(ashford$goals_scored, pch = 19, main = "Square-root link",
+     xlab = "Match", ylab = "Goals Scored")
+points(fitted(ashford_sqrt))
+par(mfrow = c(1, 1))
+# Result: both links give similar fitted values, and both are below the 8 goals
+# in match 8 (3.0 with log and 2.5 with square-root)
+
+# Goodness-of-fit test for Model 1
+1 - pchisq(49.785, 43)
+# Result: p = 0.221, so no evidence of lack of fit
+
+# Pearson dispersion statistic
+sum(residuals(ashford_model1, type = "pearson")^2) /
+  ashford_model1$df.residual
+# Result: 0.99, very close to 1, so no sign of overdispersion
+
+# Residual plots for Model 1
+plot(fitted(ashford_model1), rstandard(ashford_model1),
+     xlab = "Fitted values", ylab = "Standardised deviance residuals")
+abline(h = 0, col = "red", lty = 2)
+
+qqnorm(rstandard(ashford_model1))
+qqline(rstandard(ashford_model1), col = "red")
+
+# Cook's distances
+plot(cooks.distance(ashford_model1), type = "h",
+     xlab = "Match", ylab = "Cook's distance")
+abline(h = 4 / 46, col = "red", lty = 2)
+
+# Leverage (Model 1 has 3 coefficients)
+plot(hatvalues(ashford_model1), rstandard(ashford_model1),
+     xlab = "Leverage", ylab = "Standardised deviance residuals")
+abline(v = 2 * 3 / 46, col = "red", lty = 2)
+# Result: match 8 (the 8-0 win) stands out, with the biggest residual (2.6), the highest
+# leverage and a Cook's distance of 0.64, when 4/n is only 0.087
+
+# Refit without match 8
+ashford_no8 <- update(ashford_model1, data = ashford[-8, ])
+summary(ashford_no8)
+drop1(ashford_no8, test = "Chisq")
+# Result: neither variable is significant at 5% without match 8 (p = 0.058 for home/away,
+# p = 0.102 for opponent rank). Both effects get smaller as well, so these results depend a
+# lot on one match
+
+
+# Part 3: Player Injury Data
+
+# Load player data
+players <- read.csv("league_players.csv")
+
+# Inspect data
+head(players)
+summary(players)
+
+# Overall injury percentage
+mean(players$injured) * 100
+
+# Split players into age groups
+players$age_group <- "24 and under"
+players$age_group[players$age >= 25] <- "25-29"
+players$age_group[players$age >= 30] <- "30 and over"
+players$age_group <- as.factor(players$age_group)
+
+# Count injured players and total players in each group
+players$players <- 1
+injury_data <- aggregate(cbind(injured, players) ~ position + age_group,
+                         data = players,
+                         sum)
+injury_data
+
+
+# Part 4: Injury Rate Models
+
+# Offset used because the groups are different sizes
+injury_model1 <- glm(
+  injured ~ offset(log(players)) + position * age_group,
+  family = poisson,
+  data = injury_data
+)
+
+summary(injury_model1)
+
+# Can the interaction be dropped?
+drop1(injury_model1, test = "Chisq")
+# Result: p = 0.179, so the interaction can be dropped
+
+# Model without interaction
+injury_model2 <- glm(
+  injured ~ offset(log(players)) + position + age_group,
+  family = poisson,
+  data = injury_data
+)
+
+summary(injury_model2)
+drop1(injury_model2, test = "Chisq")
+# Result: age group is significant (p < 0.001) but position isn't (p = 0.263),
+# so position can be dropped as well
+
+# Final model with age group only
+injury_model3 <- glm(
+  injured ~ offset(log(players)) + age_group,
+  family = poisson,
+  data = injury_data
+)
+
+summary(injury_model3)
+
+# Intercept = injury rate for 24 and under, others = rate ratios
+exp(coef(injury_model3))
+# Result: injury rate is about 0.128 (12.8%) for 24 and under. Compared with them,
+# it's about 1.55 times as high for 25-29 and 2.63 times as high for 30 and over
+
+# 95% confidence intervals
+exp(0.4372 + c(-1.96, 1.96) * 0.2178)    # 25-29
+exp(0.9679 + c(-1.96, 1.96) * 0.2561)    # 30 and over
+# Result: 1.01 to 2.37 for 25-29 and 1.59 to 4.35 for 30 and over
+
+# Goodness-of-fit test for the final model
+1 - pchisq(12.885, 9)
+# Result: p = 0.168, so the model fits well
