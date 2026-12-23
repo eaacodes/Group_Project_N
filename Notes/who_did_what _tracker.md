@@ -15,4 +15,4 @@ Tracked personal decisions on the coding with my Q2 decision log.
 on Overleaf. Revised Figure 1 for the report and checked that the code reproduces every number in the report.
 
 Simra
-Week 6 and Week 10 practicals in relation to data brief. Question 1
+Completed both of the Week 6 and Week 10 practicals with the given data, as well as then applying the methods learnt to the football data afterwards. Worked on Question 1 and wrote it up on Overleaf, including figure 1. 
