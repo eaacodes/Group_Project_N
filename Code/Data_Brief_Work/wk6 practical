@@ -1,0 +1,114 @@
+# Week 6 Practical - Poisson Regression
+
+# Part 1: AIDS Cases
+
+# Load data
+aids.data <- read.csv("aids.csv")
+aids.data$qrt <- as.factor(aids.data$qrt)
+head(aids.data)
+
+# Q1. Log and square-root links
+# The link connects the mean mu to the linear predictor eta. eta can be any number but a
+# Poisson mean has to be positive
+# Log link: mu = exp(eta)
+# Square-root link: mu = eta^2
+
+# Q2. Fit the model with each link
+aidsLog.glm <- glm(cases ~ qrt + date, family = poisson, data = aids.data)
+summary(aidsLog.glm)
+
+aidsSqrt.glm <- glm(cases ~ qrt + date, family = poisson(link = "sqrt"),
+                    data = aids.data)
+summary(aidsSqrt.glm)
+
+# Growth rate from the log link model
+exp(0.246640)
+# Result: cases grow by about 28% a year if growth is exponential
+
+# Q3. Observed (solid) and fitted (open) values
+par(mfrow = c(1, 2))
+Time <- 1:length(aids.data$cases)
+plot(Time, aids.data$cases, pch = 19, main = "Log link",
+     xlab = "Quarters", ylab = "Cases")
+points(Time, fitted(aidsLog.glm))
+plot(Time, aids.data$cases, pch = 19, main = "Square-root link",
+     xlab = "Quarters", ylab = "Cases")
+points(Time, fitted(aidsSqrt.glm))
+par(mfrow = c(1, 1))
+# Result: the square-root link fits better (deviance 293.92 vs 819.26, both on 40 df), so
+# exponential growth isn't a good model. Neither fits well, and errors next to each other
+# tend to have the same sign, so they look correlated
+
+# Q4. Is qrt significant?
+aidsDate.glm <- glm(cases ~ date, family = poisson(link = "sqrt"),
+                    data = aids.data)
+summary(aidsDate.glm)
+1 - pchisq(336.71 - 293.92, 3)
+# Result: p < 0.001, so qrt is significant and there is a seasonal effect (but the model
+# still doesn't fit well)
+
+# Q5. Goodness-of-fit test
+1 - pchisq(293.92, 40)
+# Result: p is basically 0, so the model is a bad fit
+
+# Q6. Residual plots and Cook's distances
+plot(fitted(aidsSqrt.glm), rstandard(aidsSqrt.glm),
+     xlab = "Fitted values", ylab = "Standardised deviance residuals")
+abline(h = 0, col = "red", lty = 2)
+# Result: there's a curve, so the model could be missing something like date squared
+
+qqnorm(rstandard(aidsSqrt.glm))
+qqline(rstandard(aidsSqrt.glm), col = "red")
+# Result: points don't follow the line well, especially in the tails
+
+plot(cooks.distance(aidsSqrt.glm), type = "h",
+     xlab = "Observation", ylab = "Cook's distance")
+abline(h = 4 / 45, col = "red", lty = 2)
+cooks.distance(aidsSqrt.glm)
+# Result: 29 of the 45 are above 4/n because the model fits badly overall, but none are above
+# 1. The biggest is observation 43 (0.70)
+
+# Refit without observation 43
+summary(update(aidsSqrt.glm, data = aids.data[-43, ]))
+# Result: date hardly changes (1.86 vs 1.83) but qrt3 goes from 0.29 to 0.52 and becomes
+# significant. The deviance is still 271.66 on 39 df, so it's still a bad fit
+
+plot(hatvalues(aidsSqrt.glm), rstandard(aidsSqrt.glm),
+     xlab = "Leverage", ylab = "Standardised deviance residuals")
+abline(h = c(-2, 0, 2), lty = 2)
+abline(v = 2 * 5 / 45, col = "red", lty = 2)
+# Result: no leverages above 2p/n (p = 5 coefficients, n = 45), but a lot of residuals are
+# outside -2 and 2
+
+
+# Part 2: Atomic Bombs and Cancer Rates
+
+# Load data
+Atomic.data <- read.table("Atomic.txt", TRUE)
+Atomic.data$dose <- as.factor(Atomic.data$dose)
+head(Atomic.data)
+
+# Q1. Model with interaction
+# log(AtRisk) is the offset because the groups have different numbers at risk
+Atomic.glm <- glm(Deaths ~ offset(log(AtRisk)) + tyears * dose,
+                  family = poisson, data = Atomic.data)
+summary(Atomic.glm)
+
+# Q2. Find a simpler model
+drop1(Atomic.glm, test = "Chisq")
+# Result: p = 0.083, so the interaction is not significant and can be dropped
+
+Atomic2.glm <- glm(Deaths ~ offset(log(AtRisk)) + tyears + dose,
+                   family = poisson, data = Atomic.data)
+summary(Atomic2.glm)
+drop1(Atomic2.glm, test = "Chisq")
+# Result: tyears and dose are both significant (p < 0.001), so this is the final model
+
+# Q3. Death rate 0-7 years after exposure at dose 0
+exp(-3.23310)
+# Result: about 0.039, which is just exp(intercept) because both are baseline levels
+
+# Q4. Death rate at 0-7 years compared with 8-11 years, at dose 400
+exp(-3.23310 + 0.42877) / exp(-3.23310 + 0.23359 + 0.42877)
+# Result: 0.79, so the rate at 0-7 years is about 21% lower. This is the same for every dose
+# because there is no interaction
