@@ -1,0 +1,121 @@
+# Week 10 applied to football data
+
+library(MASS)
+
+# Load match data
+ashford <- read.csv("ashford_matches.csv")
+ashford$home_away <- as.factor(ashford$home_away)
+
+head(ashford)
+summary(ashford)
+
+
+# Part 1: Match Result (Ordinal Response)
+
+# Loss, Draw and Win have a natural order, so use a proportional odds model
+# instead of a binomial or Poisson one
+
+ashford$result <- "Draw"
+ashford$result[ashford$goals_scored < ashford$goals_conceded] <- "Loss"
+ashford$result[ashford$goals_scored > ashford$goals_conceded] <- "Win"
+ashford$result <- factor(ashford$result, levels = c("Loss", "Draw", "Win"))
+
+# Results at home and away
+table(ashford$home_away, ashford$result)
+# Result: 15 wins and 3 losses in 23 home matches, compared with 7 wins and 10 losses in
+# 23 away matches
+
+# Average opponent rank for each result (higher rank = weaker opponent)
+aggregate(opponent_rank ~ result, data = ashford, mean)
+# Result: losses were against higher placed teams (8.3) than draws (14.0) or wins (14.5)
+
+
+# Part 2: Proportional Odds Models
+
+# Model 1: home/away and opponent rank
+result_model1 <- polr(result ~ home_away + opponent_rank,
+                      data = ashford, Hess = TRUE)
+summary(result_model1)
+
+# Model 2: add interaction
+result_model2 <- polr(result ~ home_away * opponent_rank,
+                      data = ashford, Hess = TRUE)
+summary(result_model2)
+
+# Is the interaction needed?
+1 - pchisq(82.87 - 82.60, 1)
+# Result: p = 0.60 and AIC goes up from 90.9 to 92.6, so the interaction isn't needed
+
+# Can home/away or opponent rank be dropped from Model 1?
+result_norank <- polr(result ~ home_away, data = ashford, Hess = TRUE)
+result_novenue <- polr(result ~ opponent_rank, data = ashford, Hess = TRUE)
+anova(result_norank, result_model1)
+anova(result_novenue, result_model1)
+# Result: no, both are significant (p = 0.008 for opponent rank, p = 0.006 for home/away).
+# Model 1 is the final model
+
+# Model equation (j = Loss, Draw)
+# logit(P(Y <= j)) = mu_j - 1.659*Home - 0.118*opponent_rank
+# mu_Loss = 1.178, mu_Draw = 2.486
+
+
+# Part 3: Odds Ratios
+
+# Odds of a better result, with 95% confidence intervals (estimate +/- 1.96 * SE)
+exp(1.659)                                   # home
+exp(1.659 + c(-1.96, 1.96) * 0.62666)
+exp(0.118)                                   # opponent rank
+exp(0.118 + c(-1.96, 1.96) * 0.04685)
+# Result: the odds of a better result are about 5.3 times as high at home (1.54 to 17.94),
+# and go up by about 1.13 times (1.03 to 1.23) for each place lower the opponent finished.
+# The home interval is wide because there are only 46 matches
+
+
+# Part 4: Proportional Odds Assumption
+
+# The model assumes each effect is the same for Loss vs Draw/Win and Loss/Draw vs Win.
+# Check by fitting a separate binomial model for each split
+split1 <- glm(result != "Loss" ~ home_away + opponent_rank,
+              family = binomial, data = ashford)
+split2 <- glm(result == "Win" ~ home_away + opponent_rank,
+              family = binomial, data = ashford)
+summary(split1)
+summary(split2)
+# Result: home is 2.01 and 1.59, opponent rank is 0.163 and 0.088. The differences are
+# small compared with the standard errors, so the assumption looks reasonable
+
+
+# Part 5: Estimated Probabilities
+
+# Away against a team ranked 12th, by hand
+p_loss <- exp(1.178 - 0.118 * 12) / (1 + exp(1.178 - 0.118 * 12))
+p_lossdraw <- exp(2.486 - 0.118 * 12) / (1 + exp(2.486 - 0.118 * 12))
+c(Loss = p_loss, Draw = p_lossdraw - p_loss, Win = 1 - p_lossdraw)
+
+# Home and away using predict
+new_matches <- data.frame(home_away = c("Away", "Home"), opponent_rank = 12)
+round(predict(result_model1, new_matches, type = "probs"), 2)
+# Result: against a team ranked 12th, the chance of a win is 26% away and 64% at home, and
+# the chance of a loss is 44% away and 13% at home
+
+# Probability of a win against opponent rank
+plot(1:24, predict(result_model1,
+                   data.frame(home_away = "Home", opponent_rank = 1:24),
+                   type = "probs")[, "Win"],
+     type = "l", ylim = c(0, 1), xlab = "Opponent Rank", ylab = "P(Win)",
+     main = "Estimated Probability of an Ashford Win")
+lines(1:24, predict(result_model1,
+                    data.frame(home_away = "Away", opponent_rank = 1:24),
+                    type = "probs")[, "Win"], lty = 2)
+legend("topleft", c("Home", "Away"), lty = 1:2)
+# Result: a win is more likely at home and against lower ranked teams
+
+
+# Part 6: Check Match 8
+
+# Match 8 (the 8-0 win) had a big effect on the Week 6 goals model
+result_no8 <- polr(result ~ home_away + opponent_rank,
+                   data = ashford[-8, ], Hess = TRUE)
+summary(result_no8)
+# Result: home is 1.63 (was 1.66) and opponent rank is 0.115 (was 0.118), so hardly any
+# change. The result only counts it as a win, so the size of the score does not matter
