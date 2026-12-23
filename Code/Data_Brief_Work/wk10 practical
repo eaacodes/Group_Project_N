@@ -1,0 +1,141 @@
+# Week 10 Practical - Specialised Models
+
+# install.packages("BradleyTerry2")
+library(MASS)
+library(BradleyTerry2)
+
+
+# Part 1: Mental Health
+
+# Q1. Load data and make y a factor
+mental.data <- read.table("mental.txt", TRUE)
+mental.data$y <- as.factor(mental.data$y)
+head(mental.data)
+
+# Q2. Proportional odds models without and with the interaction
+polr1 <- polr(y ~ x1 + x2, data = mental.data, Hess = TRUE)
+summary(polr1)
+polr2 <- polr(y ~ x1 * x2, data = mental.data, Hess = TRUE)
+summary(polr2)
+
+# Q3. Do we need the interaction?
+1 - pchisq(99.10 - 98.50, 1)
+# Result: p = 0.44 and AIC goes up from 109.1 to 110.5, so we do not need it
+
+# Q4. Proportional odds assumption
+# It means life events and socioeconomic status have the same effect on the odds wherever
+# we split the scale (1 vs 2-4, 1-2 vs 3-4, 1-3 vs 4)
+# Check by fitting a binomial model for each split and comparing the coefficients
+y.num <- as.numeric(mental.data$y)
+summary(glm(y.num <= 1 ~ x1 + x2, family = binomial, data = mental.data))
+summary(glm(y.num <= 2 ~ x1 + x2, family = binomial, data = mental.data))
+summary(glm(y.num <= 3 ~ x1 + x2, family = binomial, data = mental.data))
+# Result: x1 is -0.33, -0.31 and -0.38, which are very close. x2 is 1.01, 1.63 and 0.95,
+# which vary more but the standard errors are about 0.8, so the assumption looks fine
+
+# Q5a. Cumulative probabilities when x1 = 0 and x2 = 0
+mu <- c(-0.2819, 1.2128, 2.2094)
+exp(mu) / (1 + exp(mu))
+# Result: 0.43, 0.77 and 0.90. The cumulative logits are just the cut points
+
+# Q5b. When x1 = 5, for x2 = 0 and then x2 = 1
+logit50 <- mu - 0.319 * 5
+logit51 <- mu - 0.319 * 5 + 1.111
+logit50
+exp(logit50) / (1 + exp(logit50))
+logit51
+exp(logit51) / (1 + exp(logit51))
+# Result: more life events lowers the probabilities at the well end (0.43 to 0.13 for
+# category 1), so mental health is worse. High status raises them again (0.13 to 0.32)
+
+# Q5c. Odds ratios for being in a better category
+exp(-0.319)
+exp(1.111)
+# Result: each extra life event multiplies the odds of better mental health by 0.73. High
+# socioeconomic status multiplies them by 3.04
+
+# Q5d. Summary
+# More life events goes with worse mental health and high status goes with better mental
+# health. Proportional odds means these odds ratios are the same for every split
+
+# Q6. Probability of being in the last two categories
+probs1 <- predict(polr1, newdata = data.frame(x1 = 0:9, x2 = 1), type = "probs")
+probs0 <- predict(polr1, newdata = data.frame(x1 = 0:9, x2 = 0), type = "probs")
+plot(0:9, rowSums(probs1[, 3:4]), type = "l", lty = 2, ylim = c(0, 1),
+     xlab = "Life Events Index", ylab = "P(Y > 2)")
+lines(0:9, rowSums(probs0[, 3:4]), lty = 1)
+text(2.5, 0.5, "SES = 0")
+text(3.5, 0.33, "SES = 1")
+# Result: the probability goes up with life events and is always lower for high status
+
+
+# Part 2: Residence Mobility
+
+residence.data <- data.frame(
+  "freq" = c(425, 17, 80, 36, 10, 555, 74, 47, 7, 34, 771, 33, 5, 14, 29, 452),
+  "R16" = c(rep("NE", 4), rep("MW", 4), rep("S", 4), rep("W", 4)),
+  "R2004" = rep(c("NE", "MW", "S", "W"), 4))
+
+# Q1. Symmetry model
+# Cells (i, j) and (j, i) get the same level, so they have the same expected count
+residence.data$symm <- as.factor(c("1,1", "1,2", "1,3", "1,4", "1,2", "2,2", "2,3",
+                                   "2,4", "1,3", "2,3", "3,3", "3,4", "1,4", "2,4",
+                                   "3,4", "4,4"))
+symm.glm <- glm(freq ~ symm, family = poisson, data = residence.data)
+summary(symm.glm)
+
+# Q2. Quasi-symmetry model (adds a row effect)
+Reff <- as.factor(c(0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3))
+quasi.glm <- glm(freq ~ symm + Reff, family = poisson, data = residence.data)
+summary(quasi.glm)
+
+# Q3. How the models match the definitions
+# Symmetry: log(mu_ij) - log(mu_ji) = 0, because both cells have the same symm effect
+# Quasi-symmetry: log(mu_ij) - log(mu_ji) = gamma_i - gamma_j, the difference between the
+# two row effects (gamma_1 = 0)
+
+# Q4. Is symmetry satisfied?
+1 - pchisq(134.45, 6)    # symmetry
+1 - pchisq(3.93, 3)      # quasi-symmetry
+# Result: no, the symmetry model is a bad fit (p < 0.001). The quasi-symmetry model fits
+# well (p = 0.27)
+
+
+# Part 3: Baseball
+
+# Q1. Load data
+data(baseball, package = "BradleyTerry2")
+head(baseball)
+
+# Q2. Bradley-Terry model
+baseballModel1 <- BTm(cbind(home.wins, away.wins), home.team, away.team,
+                      data = baseball, id = "team")
+summary(baseballModel1)
+# Result: from best to worst: Milwaukee, Detroit, Toronto, New York, Boston, Cleveland,
+# Baltimore (the baseline)
+
+# Q3. Probability that Milwaukee beats Baltimore
+exp(1.5814) / (1 + exp(1.5814))
+# Result: 0.83 (Baltimore is the baseline so its ability is 0)
+
+# Q4. Probability that Cleveland beats New York
+exp(0.6839 - 1.2476) / (1 + exp(0.6839 - 1.2476))
+# Result: 0.36
+
+# Q5. What if beta_i - beta_j = 0?
+# The teams have the same ability, so each has a 0.5 chance of winning
+
+# Q6. How much would Boston need to improve to match Detroit?
+1.4364 - 1.1077
+# Result: 0.33
+
+# Q7. Add home advantage
+baseball$home.team <- data.frame(team = baseball$home.team, at.home = 1)
+baseball$away.team <- data.frame(team = baseball$away.team, at.home = 0)
+baseballModel2 <- update(baseballModel1, formula = ~ team + at.home)
+summary(baseballModel2)
+
+# Q8. Is there a home advantage?
+anova(baseballModel1, baseballModel2)
+1 - pchisq(5.4106, 1)
+# Result: yes, p = 0.02 so home advantage is significant
