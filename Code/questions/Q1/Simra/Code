@@ -1,73 +1,232 @@
-# Q1: which player characteristics are associated with injury?
-d <- read.csv("league_players.csv")
-d$age25 <- d$age - 25          # centred, so main effects are readable
-d$ageg  <- cut(d$age, c(0, 21, 25, 29, Inf), labels = c("<=21", "22-25", "26-29", "30+"))
+# Question 1
+# Which player characteristics explain injury risk, and does training load matter more
+# with age?
 
-# Exploratory: observed injury proportions
-aggregate(injured ~ prev_injuries, data = d, FUN = mean)
-with(d, tapply(injured, list(ageg, training_load), mean))
-with(d, table(ageg, training_load))       # group sizes
-aggregate(training_load ~ ageg, data = d, FUN = mean)   # does load rise with age?
+library(MASS)    # polr, comes with R
 
-# Model selection
-full <- glm(injured ~ age25 * training_load + prev_injuries + position +
-              bmi + minutes_played, family = binomial, data = d)
-drop1(full, test = "Chisq")
-fit <- glm(injured ~ age25 * training_load + prev_injuries,
-           family = binomial, data = d)
-red <- update(fit, . ~ position + bmi + minutes_played + .)
-anova(fit, red, test = "Chisq")           # can the three be dropped together?
-summary(fit)
+# Load player data
+players <- read.csv("league_players.csv")
+players$position <- as.factor(players$position)
+head(players)
+summary(players)
 
-# Test of the age x training load interaction
-m0 <- update(fit, . ~ . - age25:training_load)
-anova(m0, fit, test = "Chisq")
 
-# Odds ratios with 95% intervals (estimate +/- 1.96 * SE)
-est <- summary(fit)$coefficients[, "Estimate"]
-se  <- summary(fit)$coefficients[, "Std. Error"]
-exp(cbind(OR = est, low = est - 1.96 * se, high = est + 1.96 * se))
+# Part 1: Exploring the Data
 
-# Odds ratio per extra load level at ages 20, 25 and 30
-# (same model, age re-centred so the training_load row is the effect at that age)
+# Overall injury rate
+mean(players$injured)
+# Result: 115 of the 620 players were injured (18.5%)
+
+# Injury rate by number of previous injuries
+table(players$prev_injuries)
+aggregate(injured ~ prev_injuries, data = players, mean)
+# Result: goes up every time, from 10.8% with none to 42.9% with 4 (only 21 players had 4)
+
+# Put age and training load into groups for the tables and plots (the models use the
+# actual values)
+players$age_group <- "17-21"
+players$age_group[players$age >= 22] <- "22-25"
+players$age_group[players$age >= 26] <- "26-29"
+players$age_group[players$age >= 30] <- "30-36"
+players$load_group <- 1                                # low (1-2)
+players$load_group[players$training_load == 3] <- 2    # medium (3)
+players$load_group[players$training_load >= 4] <- 3    # high (4-5)
+
+# Injury rate by age and by training load
+aggregate(injured ~ age_group, data = players, mean)
+aggregate(injured ~ training_load, data = players, mean)
+# Result: 14.4%, 13.6%, 20.4% and 33.8% from youngest to oldest. About 11-16% for loads 1
+# to 3 and 26% for loads 4 and 5
+
+# Injury rate by age and training load together
+table(players$age_group, players$load_group)
+rates <- aggregate(injured ~ load_group + age_group, data = players, mean)
+rates
+# Result: for ages 30-36 it goes from 17.6% on low load to 48.4% on high load. For ages
+# 17-21 it hardly changes (10.7% to 13.5%), so the effect of load seems to depend on age
+
+# Do older players get a higher training load?
+# Load is scored 1 to 5 in order, so use a proportional odds model
+players$load_factor <- as.factor(players$training_load)
+load_model <- polr(load_factor ~ age, data = players, Hess = TRUE)
+summary(load_model)
+1 - pchisq(1739.871 - 1737.976, 1)    # compared with the model with no age
+# Result: p = 0.17, so there is no evidence that load goes up with age. A higher load doesn't
+# explain why older players are injured more
+
+
+# Part 2: Choosing the Model
+
+# Injured is 0 or 1, so use a binomial GLM with a logit link
+# Age is centred at 25 so the training load coefficient is the effect at age 25
+
+# Start with all the characteristics, plus the age and training load interaction because
+# that's what the question asks about
+full_model <- glm(injured ~ I(age - 25) * training_load + prev_injuries + position +
+                    bmi + minutes_played, family = binomial, data = players)
+summary(full_model)
+drop1(full_model, test = "Chisq")
+# Result: position (p = 0.51), BMI (p = 0.86) and minutes played (p = 0.95) aren't needed
+
+# Drop all three together
+injury_model <- glm(injured ~ I(age - 25) * training_load + prev_injuries,
+                    family = binomial, data = players)
+anova(injury_model, full_model, test = "Chisq")
+# Result: p = 0.76, and AIC goes down from 542.7 to 535.3, so drop them
+
+# Does the effect of training load depend on age?
+drop1(injury_model, test = "Chisq")
+# Result: yes, the interaction is significant (p < 0.001) and so are previous injuries
+# (p < 0.001). AIC would go up to 547.3 without the interaction. This is the final model
+
+summary(injury_model)
+# Model equation (p = probability of being injured)
+# log(p / (1 - p)) = -2.887 - 0.260*(age - 25) + 0.216*load + 0.526*prev_injuries
+#                    + 0.111*(age - 25)*load
+# Training load on its own has p = 0.063, but it has to stay in because it's part of the
+# interaction (principle of hierarchy)
+
+
+# Part 3: Odds Ratios
+
+# Odds ratios with 95% confidence intervals (estimate +/- 1.96 * SE)
+est <- summary(injury_model)$coef[, 1]
+se <- summary(injury_model)$coef[, 2]
+round(exp(cbind(OR = est, lower = est - 1.96 * se, upper = est + 1.96 * se)), 2)
+# Result: each previous injury multiplies the odds of injury by 1.69 (1.41 to 2.03) for
+# players with the same age and training load
+
+# Effect of one extra point of training load at ages 20, 25 and 30
+# Same model with age centred somewhere else, so the load coefficient is for that age
+model20 <- glm(injured ~ I(age - 20) * training_load + prev_injuries,
+               family = binomial, data = players)
+model30 <- glm(injured ~ I(age - 30) * training_load + prev_injuries,
+               family = binomial, data = players)
+load_est <- c(summary(model20)$coef[3, 1], summary(injury_model)$coef[3, 1],
+              summary(model30)$coef[3, 1])
+load_se <- c(summary(model20)$coef[3, 2], summary(injury_model)$coef[3, 2],
+             summary(model30)$coef[3, 2])
+round(cbind(age = c(20, 25, 30), OR = exp(load_est),
+            lower = exp(load_est - 1.96 * load_se),
+            upper = exp(load_est + 1.96 * load_se)), 2)
+# Result: age 20: 0.71 (0.47 to 1.07), age 25: 1.24 (0.99 to 1.56),
+#         age 30: 2.17 (1.54 to 3.05)
+# Only the interval for age 30 is above 1, so load is clearly associated with injury for
+# older players but not for younger ones
+
+# Effect of one extra year of age at training load 3 (the most common load)
+model_load3 <- glm(injured ~ I(age - 25) * I(training_load - 3) + prev_injuries,
+                   family = binomial, data = players)
+age_est <- summary(model_load3)$coef[2, 1]
+age_se <- summary(model_load3)$coef[2, 2]
+round(exp(age_est + c(0, -1.96, 1.96) * age_se), 2)
+# Result: 1.08 (1.01 to 1.14), so the odds go up by about 8% per year of age on load 3
+
+
+# Part 4: Checking the Model
+
+# The residual deviance can't be used to test goodness of fit when the response is 0 or 1,
+# so compare the observed and expected number of injuries in each age and load group
+players$fitted <- fitted(injury_model)
+players$variance <- players$fitted * (1 - players$fitted)
+players$n <- 1
+groups <- aggregate(cbind(n, injured, fitted, variance) ~ load_group + age_group,
+                    data = players, sum)
+groups$residual <- (groups$injured - groups$fitted) / sqrt(groups$variance)
+round(groups[, c("n", "injured", "fitted", "residual")], 2)
+# Result: all 12 residuals are between -2 and 2, so no sign of a bad fit. The least good are
+# ages 22-25 on medium load (8 injured, 14.3 expected) and ages 17-21 on high load (5
+# injured, 2.6 expected)
+
+plot(groups$fitted / groups$n, groups$residual, ylim = c(-3, 3),
+     xlab = "Average fitted probability", ylab = "Pearson residual for each group")
+abline(h = c(-2, 0, 2), lty = 2)
+
+# Are straight lines good enough for age, training load and previous injuries?
+anova(injury_model, update(injury_model, ~ . + I((age - 25)^2)), test = "Chisq")
+anova(injury_model, update(injury_model, ~ . + as.factor(training_load)), test = "Chisq")
+anova(injury_model, update(injury_model, ~ . + as.factor(prev_injuries)), test = "Chisq")
+# Result: p = 0.65, 0.16 and 0.81, so yes
+
+# Does the effect of previous injuries depend on age or training load?
+anova(injury_model, update(injury_model, ~ . + I(age - 25):prev_injuries +
+                             training_load:prev_injuries), test = "Chisq")
+# Result: p = 0.17, so no other interactions are needed
+
+# Leverage (5 coefficients and 620 players, so the average is 5/620 = 0.008)
+plot(hatvalues(injury_model), xlab = "Player", ylab = "Leverage")
+abline(h = 2 * 5 / 620, col = "red", lty = 2)
+# Result: 71 players are above the line (twice the average). They have unusual values, like
+# very young or old, very low or high load, or lots of previous injuries
+
+# Refit without them
+summary(update(injury_model, data = players[hatvalues(injury_model) <= 2 * 5 / 620, ]))
+# Result: the interaction is still positive but smaller (0.086 vs 0.111, p = 0.055), so part
+# of the evidence comes from these players. They are real players and none has a big Cook's
+# distance (below), so keep them in
+
+# Influential players
+plot(cooks.distance(injury_model), type = "h",
+     xlab = "Player", ylab = "Cook's distance")
+# Result: the biggest is player 169 (0.035), a 17 year old on load 4 who was injured. That's
+# far below 1
+
+# Refit without player 169
+summary(update(injury_model, data = players[-169, ]))
+# Result: the interaction is still significant (p < 0.001) and hardly changes (0.119 vs
+# 0.111), so the conclusions don't depend on this player
+
+# Does it matter which team a player is in?
+anova(injury_model, update(injury_model, ~ . + team), test = "Chisq")
+# Result: p = 0.57, so there is no evidence that injury risk differs between teams
+
+
+# Part 5: Estimated Probabilities
+
+# Probability of injury for a player with 1 previous injury, with 95% intervals
+# Centre every variable at the values we want, so the intercept is that player's log odds
+prob_table <- NULL
 for (a in c(20, 25, 30)) {
-  d$agec <- d$age - a
-  fita <- glm(injured ~ agec * training_load + prev_injuries,
-              family = binomial, data = d)
-  est <- summary(fita)$coefficients["training_load", "Estimate"]
-  se  <- summary(fita)$coefficients["training_load", "Std. Error"]
-  print(round(c(age = a, OR = exp(est), low = exp(est - 1.96 * se),
-                high = exp(est + 1.96 * se)), 2))
+  for (l in c(2, 4)) {
+    m <- glm(injured ~ I(age - a) * I(training_load - l) + I(prev_injuries - 1),
+             family = binomial, data = players)
+    eta <- summary(m)$coef[1, 1] + c(0, -1.96, 1.96) * summary(m)$coef[1, 2]
+    prob_table <- rbind(prob_table, c(a, l, exp(eta) / (1 + exp(eta))))
+  }
 }
+colnames(prob_table) <- c("age", "load", "probability", "lower", "upper")
+round(prob_table, 2)
+# Result: at age 30 it goes from 11% (6% to 18%) on load 2 to 36% (28% to 45%) on load 4.
+# At age 20 it goes from 15% (9% to 24%) to 8% (5% to 14%), but the odds ratio at age 20
+# wasn't clearly different from 1
 
-# Fit and diagnostics: binary data, so compare grouped counts
-d$p <- fitted(fit)
-g <- aggregate(cbind(injured, p, v = p * (1 - p), n = 1) ~ ageg + training_load,
-               data = d, FUN = sum)
-g$resid <- (g$injured - g$p) / sqrt(g$v)  # approximate Pearson residual
-g
-plot(g$p / g$n, g$resid, xlab = "Mean fitted probability",
-     ylab = "Grouped Pearson residual")
-abline(h = c(-2, 0, 2), lty = c(2, 1, 2))
 
-plot(cooks.distance(fit), type = "h", xlab = "Obs. number",
-     ylab = "Cook's distance")
+# Figure for the report
+par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
 
-# Report figure: fitted probability against load (one previous injury)
-plot(NULL, xlim = c(1, 5), ylim = c(0, 0.6), xlab = "Training load",
-     ylab = "Fitted probability of injury")
-ages <- c(20, 25, 30)
-for (i in 1:3) {
-  new <- data.frame(age25 = ages[i] - 25, training_load = 1:5,
-                    prev_injuries = 1)
-  lines(1:5, predict(fit, new, type = "response"), lty = i, lwd = 2)
-}
-legend("topleft", paste("Age", ages), lty = 1:3, lwd = 2)
+# Left: observed injury rates
+plot(1:3, 100 * rates$injured[rates$age_group == "17-21"], type = "b", pch = 1, lty = 1,
+     ylim = c(0, 60), xaxt = "n", xlab = "Training load", ylab = "Players injured (%)",
+     main = "Observed")
+axis(1, at = 1:3, labels = c("Low (1-2)", "Medium (3)", "High (4-5)"))
+lines(1:3, 100 * rates$injured[rates$age_group == "22-25"], type = "b", pch = 2, lty = 2)
+lines(1:3, 100 * rates$injured[rates$age_group == "26-29"], type = "b", pch = 3, lty = 3)
+lines(1:3, 100 * rates$injured[rates$age_group == "30-36"], type = "b", pch = 4, lty = 4)
+legend("topleft", c("17-21", "22-25", "26-29", "30-36"), pch = 1:4, lty = 1:4,
+       title = "Age", bty = "n")
 
-# Age odds ratio at training load 3 (same model, load re-centred)
-d$load3 <- d$training_load - 3
-fit3 <- glm(injured ~ age25 * load3 + prev_injuries,
-            family = binomial, data = d)
-est <- summary(fit3)$coefficients[, "Estimate"]
-se  <- summary(fit3)$coefficients[, "Std. Error"]
-exp(cbind(OR = est, low = est - 1.96 * se, high = est + 1.96 * se))
+# Right: fitted probabilities for a player with 1 previous injury
+b <- summary(injury_model)$coef[, 1]
+loads <- 1:5
+eta20 <- b[1] + b[2] * (20 - 25) + b[3] * loads + b[4] * 1 + b[5] * (20 - 25) * loads
+eta25 <- b[1] + b[2] * (25 - 25) + b[3] * loads + b[4] * 1 + b[5] * (25 - 25) * loads
+eta30 <- b[1] + b[2] * (30 - 25) + b[3] * loads + b[4] * 1 + b[5] * (30 - 25) * loads
+plot(loads, 100 * exp(eta20) / (1 + exp(eta20)), type = "l", lty = 1, lwd = 2,
+     ylim = c(0, 60), xlab = "Training load", ylab = "Fitted probability of injury (%)",
+     main = "Fitted")
+lines(loads, 100 * exp(eta25) / (1 + exp(eta25)), lty = 2, lwd = 2)
+lines(loads, 100 * exp(eta30) / (1 + exp(eta30)), lty = 4, lwd = 2)
+legend("topleft", c("20", "25", "30"), lty = c(1, 2, 4), lwd = 2, title = "Age", bty = "n")
+par(mfrow = c(1, 1), mar = c(5, 4, 4, 2))
+# Result: the gap between older and younger players gets bigger as training load goes up,
+# in both the data and the model
