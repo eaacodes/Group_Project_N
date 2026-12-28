@@ -90,4 +90,7 @@ anova(injury_model, update(injury_model, ~ . + team), test = "Chisq")
 | Data used | Interaction | p |
 |---|---|---|
 | All 620 players | 0.111 | < 0.001 |
-| Without the most influential player | 0.119 |
+| Without the most influential player | 0.119 | < 0.001 |
+| Without the 71 players with high leverage | 0.086 | 0.055 |
+
+**Decision:** They are real players and not errors, so they stay in. The interaction is weaker without the 71 players, so the report says its size is uncertain.
